@@ -231,6 +231,25 @@ R.burst = function (p, color, n = 8, spd = 5) {
   }
 };
 R.splash = p => R.burst(new T.Vector3(p.x, 0.3, p.z), '#e8f6ff', 10, 6);
+// 技能特效：順劈斬（一圈刀光）、褪色者劍氣（月牙飛出去）
+R.spinFx = function (p, r) {
+  const m = new T.Mesh(new T.RingGeometry(r * 0.2, r * 0.32, 24, 1, 0, Math.PI * 1.6), new T.MeshBasicMaterial({ color: '#bff6ff', transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(p.x, p.y + 1.1, p.z); R.scene.add(m);
+  R.fx.push({ o: m, t: 0.4, upd: (dt, f) => { const k = 1 - f.t / 0.4; m.scale.setScalar(1 + k * 3); m.rotation.z += dt * 18; m.material.opacity = 0.85 * (1 - k); } });
+};
+R.waveFx = function (a, b, hit) {
+  const m = new T.Mesh(new T.TorusGeometry(1.1, 0.16, 4, 16, Math.PI), new T.MeshBasicMaterial({ color: '#ffe8a0', transparent: true, opacity: 0.95, depthWrite: false }));
+  m.position.copy(a); R.scene.add(m);
+  const dur = Math.max(0.15, a.distanceTo(b) / 30); let tt = 0;
+  R.fx.push({ o: m, t: dur + 0.05, upd: (dt, f) => { tt += dt; const k = Math.min(1, tt / dur); m.position.lerpVectors(a, b, k); m.lookAt(b); m.rotateY(Math.PI / 2); if (k >= 1 && !f.done) { f.done = true; f.t = 0; if (hit) hit(); } } });
+};
+// 頭上冒一句話（狗狗說話、BOSS 登場）
+R.say = function (obj, text, h = 2.6, dur = 2.6) {
+  const lab = M.label(text, { h: 0.55, bg: 'rgba(255,255,255,.92)', color: '#13263a', stroke: '#ffffff', depthTest: false });
+  lab.renderOrder = 30; lab.position.y = h; obj.add(lab);
+  R.fx.push({ o: lab, t: dur, upd: () => {}, keep: true });
+  setTimeout(() => { if (lab.parent) lab.parent.remove(lab); }, dur * 1000);
+};
 // 摸狗：愛心飄上去
 R.hearts = function (p) {
   for (let i = 0; i < 6; i++) {

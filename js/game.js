@@ -1,26 +1,29 @@
-// 遊戲邏輯：存檔、航行（圈圈＋柴油）、上岸、採集、建造、種田、養動物、戰鬥、海怪、釣魚、日夜天氣、生存（補給／情緒）、摸狗、裝備、船隻改造、教學
+// 遊戲邏輯：存檔、航行（圈圈＋柴油）、上岸（自動插旗）、採集、建造、種田、養動物、戰鬥（技能、BOSS）、海怪、釣魚、
+//   日夜天氣、生存（補給／情緒）、摸狗、等級、裝備、船隻改造、雷達、交易所、神秘商人、教學
 window.G = window.G || {};
 (function () {
 const G = window.G, D = G.D, W = G.W, M = G.M, R = G.R, T = THREE;
 const SAVE_KEY = 'maldives-save-v2';
+const t = (s, p) => G.t(s, p);
 const now = () => Date.now() + (G.skew || 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ri = (a, b) => G.rint(a, b);
 let S = null, noSave = false;
 const RT = G.RT = { loaded: new Map(), sea: [], boat: { dest: null, spd: 0, cds: {} }, p: { x: 0, z: 0, y: 1, dest: null, act: null, cd: 0, anim: 'idle', at: 0, dx: 1, dz: 0 },
   dog: { x: 0, z: 0, cd: 0, anim: 'idle', at: 0, dx: 1, dz: 0, happy: 0 }, fish: null, place: null, focus: null, combatT: -99, flash: 0, streamT: 0, seaT: 20, dig: 100, msgT: 0,
-  petCd: 0, moodHint: 30, evT: 180, fuelT: 0, rainbow: 0 };
+  petCd: 0, spam: 0, spamT: 0, moodHint: 30, evT: 180, fuelT: 0, rainbow: 0, sk: { spin: 0, wave: 0 }, menuCam: false };
 
 function newSave() {
   return {
     v: 2, name: '', look: { gender: 'm', hair: D.HAIR[0], skin: D.SKIN[1], hairStyle: 'long' }, dog: { breed: 'shiba', coat: 0, name: '小柴' },
-    time: 7 * 60, weather: { k: 'sun', left: 300 }, hp: 100, sup: 85, mood: 80,
+    time: 7 * 60, weather: { k: 'sun', left: 300 }, hp: 100, sup: 85, mood: 80, lv: 1, xp: 0,
     inv: { can: 3, water: 4, seed_potato: 3 }, gear: Object.assign({ head: null, acc: null }, D.START_GEAR), own: { cutter: 1, tee: 1, slippers: 1 }, rod: false,
+    skills: { dodge: 0, spin: 0, wave: 0 }, flagSt: Object.assign({}, D.FLAG_DEFAULT), bossT: {}, mkt: null, shop: null,
     ship: { lv: { hull: 1, bow: 1, engine: 1, cabin: 1, cannon: 0, harpoon: 0, missile: 0 }, look: { hull: 0, bow: 0, engine: 0, cabin: 0, cannon: 0, harpoon: 0, missile: 0 }, hp: 240 },
     boat: { x: 0, z: 0, yaw: 0 }, ring: 1,
     land: null, px: 0, pz: 0, landAt: null,
     isl: {}, lore: [], seen: [0], tut: 0, tutHide: false, sunsetDay: 0,
-    stats: { sailed: 0, fish: 0, ate: 0, pets: 0, landed: 0, wood: 0, built: {}, planted: 0, kills: 0, seaKills: 0 },
+    stats: { sailed: 0, fish: 0, ate: 0, pets: 0, landed: 0, wood: 0, built: {}, planted: 0, kills: 0, seaKills: 0, bosses: 0 },
     done: false, created: false,
   };
 }
@@ -30,7 +33,7 @@ function load() {
   const d = newSave();
   if (!v || v.v !== 2) return d;
   const o = Object.assign(d, v);
-  ['look', 'dog', 'gear', 'own', 'boat', 'stats', 'weather'].forEach(k => { o[k] = Object.assign(newSave()[k], v[k] || {}); });
+  ['look', 'dog', 'gear', 'own', 'boat', 'stats', 'weather', 'skills', 'flagSt', 'bossT'].forEach(k => { o[k] = Object.assign(newSave()[k], v[k] || {}); });
   o.ship = { lv: Object.assign(newSave().ship.lv, (v.ship || {}).lv || {}), look: Object.assign(newSave().ship.look, (v.ship || {}).look || {}), hp: (v.ship || {}).hp || 240 };
   o.stats.built = o.stats.built || {};
   return o;
@@ -39,9 +42,10 @@ function save() { if (noSave || !S) return; try { localStorage.setItem(SAVE_KEY,
 const islS = id => (S.isl[id] = S.isl[id] || { flag: false, b: [], n: {}, m: {}, lore: false, dsl: false });
 const has = cost => Object.entries(cost || {}).every(([k, n]) => (S.inv[k] || 0) >= n);
 const pay = cost => Object.entries(cost || {}).forEach(([k, n]) => { S.inv[k] -= n; });
+const itemTxt = (k, n) => `${D.ITEMS[k].i}${t(D.ITEMS[k].n)}+${n}`;
 const give = (bag, p, silent) => {
   const parts = [];
-  Object.entries(bag || {}).forEach(([k, n]) => { if (n > 0) { S.inv[k] = (S.inv[k] || 0) + n; parts.push(`${D.ITEMS[k].i}${D.ITEMS[k].n}+${n}`); } });
+  Object.entries(bag || {}).forEach(([k, n]) => { if (n > 0) { S.inv[k] = (S.inv[k] || 0) + n; parts.push(itemTxt(k, n)); } });
   if (parts.length && p) R.float(parts.join(' '), p, 'loot');
   if (parts.length && !silent) toast(parts.join('　'), 'good');
   return parts;
@@ -49,19 +53,32 @@ const give = (bag, p, silent) => {
 const rollDrops = drops => { const o = {}; Object.entries(drops).forEach(([k, [a, b]]) => { const n = ri(a, b); if (n > 0) o[k] = n; }); return o; };
 const toast = (m, c) => G.UI && G.UI.toast(m, c);
 const hour = () => (S.time % 1440) / 60;
+const day = () => Math.floor(S.time / 1440);
 const isNight = () => { const h = hour(); return h >= 19.5 || h < 5.5; };
 const curIsl = () => (S.land == null ? null : W.islands[S.land]);
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
-// ---------------- 能力值 ----------------
+// ---------------- 能力值、等級 ----------------
 function stats() {
-  const o = { atk: 4, def: 0, hp: 100, spd: 0, moodRes: 0, pet: 0 };
+  const o = { atk: 4 + (S.lv - 1) * D.LV.atk, def: 0, hp: 100 + (S.lv - 1) * D.LV.hp, spd: 0, moodRes: 0, pet: 0 };
   D.SLOTS.forEach(sl => { const e = D.EQUIP[S.gear[sl]]; if (!e) return; ['atk', 'def', 'hp', 'spd', 'moodRes', 'pet'].forEach(k => { o[k] += e[k] || 0; }); });
   o.maxHp = o.hp;
+  o.dodge = D.SKILLS.dodge.val[S.skills.dodge || 0];
   o.mood = S.mood >= D.MOOD_HI ? 'hi' : S.mood < D.MOOD_LO ? 'lo' : 'mid';
   o.atkFinal = Math.round(o.atk * (o.mood === 'hi' ? 1.15 : o.mood === 'lo' ? 0.7 : 1));
   o.speed = 6 * (1 + o.spd / 100) * (o.mood === 'lo' ? 0.8 : 1);
   return o;
+}
+function gainXP(n) {
+  if (S.lv >= D.LV.max) return;
+  S.xp += n;
+  while (S.lv < D.LV.max && S.xp >= D.LV.need(S.lv)) {
+    S.xp -= D.LV.need(S.lv); S.lv++;
+    S.hp = stats().maxHp;
+    const p = S.land != null ? V(RT.p.x, 3.4, RT.p.z) : V(S.boat.x, 4, S.boat.z);
+    R.float(t('升級！Lv{n}', { n: S.lv }), p, 'mood');
+    toast(t('⬆ 升到 Lv{n}！生命 +{h}、攻擊 +{a}', { n: S.lv, h: D.LV.hp, a: D.LV.atk }), 'good');
+  }
 }
 function shipStats() {
   const L = S.ship.lv, H = D.SHIP;
@@ -144,29 +161,44 @@ function stream(force) {
   }
 }
 function loadIsl(isl) {
-  const v = R.buildIsland(isl), st = islS(isl.id), t = now();
+  const v = R.buildIsland(isl), st = islS(isl.id), tm = now();
   const L = { isl, g: v.g, nodes: v.nodes, ruin: v.ruin, marker: v.marker, mons: [], blds: [], flag: null, barrel: null };
-  v.nodes.forEach((m, i) => { m.visible = !(st.n[i] > t); });
+  v.nodes.forEach((m, i) => { m.visible = !(st.n[i] > tm); });
   if (v.marker && st.lore) v.marker.visible = false;
   if (isl.diesel && !st.dsl) {
     const b = M.barrel(); b.position.set(isl.diesel.x, W.groundY(isl, isl.diesel.x, isl.diesel.z), isl.diesel.z); b.userData.pick = { kind: 'diesel', isl };
     const mk = M.label('⛽', { h: 2, depthTest: false }); mk.position.y = 5; mk.renderOrder = 20; b.add(mk);
     L.g.add(b); L.barrel = b;
   }
-  isl.mons.forEach((d, i) => { if (!(st.m[i] > t)) L.mons.push(spawnMon(L, d, i)); });
+  if (isl.merchant) {
+    const m = M.merchant(); m.position.set(isl.merchant.x, W.groundY(isl, isl.merchant.x, isl.merchant.z), isl.merchant.z); m.userData.pick = { kind: 'merchant', isl };
+    L.g.add(m); L.merchant = m;
+  }
+  if (isl.goal) {
+    const v = M.villa(); v.position.set(isl.x, W.GRASS_Y - 0.1, isl.z - 2); L.g.add(v); RT.villa = v;
+    const np = { x: isl.x + 9, z: isl.z + 9 };
+    const pal = M.palico(); pal.position.set(np.x + 1.4, W.GRASS_Y, np.z); pal.userData.pick = { kind: 'npc', isl }; L.g.add(pal);
+    if (!MD.hunter) { G.RIG.SCALE = 1; const sh = G.RIG.sheet({ gender: 'm', hair: '#3b2a1e', skin: '#e0b895', cls: 'villager', hw: 'knight', weapon: { type: 'longsword', color: '#c8ccd2' }, armor: { v: 2, color: '#7a5a3a' }, boots: { v: 1, color: '#5a4a3a' } }), tot = Math.round(sh.canvas.width / sh.fw); MD.hunter = R.sprite({ canvas: sh.canvas, total: tot, fw: sh.fw, fh: sh.fh }, 2.9, G.RIG.ORIGIN_Y); MD.hunter.frames = {}; Object.entries(sh.frames).forEach(([a, xs]) => { MD.hunter.frames[a] = xs.map(x => Math.round(x / sh.fw)); }); }
+    MD.hunter.g.position.set(np.x, W.GRASS_Y, np.z); MD.hunter.spr.userData.pick = { kind: 'npc', isl }; L.g.add(MD.hunter.g);
+    const lab = M.label(t('艾路貓與獵人'), { h: 0.6 }); lab.position.set(np.x + 0.7, W.GRASS_Y + 3.6, np.z); L.g.add(lab);
+    isl.npc = np;
+  }
+  isl.mons.forEach((d, i) => { if (!(st.m[i] > tm)) L.mons.push(spawnMon(L, d, i)); });
+  if (isl.boss && !(S.bossT['L' + isl.id] > tm)) L.mons.push(spawnMon(L, isl.boss, 'boss'));
   st.b.forEach((b, i) => addBld(L, b, i));
   if (st.flag) addFlag(L);
   RT.loaded.set(isl.id, L);
   return L;
 }
 function unloadIsl(L) { L.mons.forEach(m => R.bars.delete(m.bar)); R.dropIsland(L); RT.loaded.delete(L.isl.id); }
-const MON_H = { crab: 1.5, boar: 1.9, gull: 1.2, golem: 4.4 };
+const MON_H = { crab: 1.5, boar: 1.9, gull: 1.2, golem: 4.4, clamspider: 1.6, runbird: 3.0, starfish: 1.0, octo: 2.3, skelpirate: 2.4, mutant: 2.6, werewolf: 2.5, cyclops: 3.2, deathknight: 2.6, lavagolem: 4.4, pirateking: 2.7 };
 function spawnMon(L, d, i) {
-  const B = D.MON[d.t], lv = L.isl.lv, mul = D.lvMul(lv), parts = M.mon(d.t, lv);
-  const m = { i, t: d.t, x: d.x, z: d.z, hx: d.x, hz: d.z, hp: Math.round(B.hp * mul.hp), max: Math.round(B.hp * mul.hp), dmg: Math.round(B.dmg * mul.dmg), r: B.r, cd: 0, atk: 0, aggro: false, wt: 0, wx: d.x, wz: d.z, parts, face: Math.random() * 6 };
-  const bar = M.bar(1.4); bar.position.y = MON_H[d.t] * (1 + (lv - 1) * 0.08) + (B.fly ? 2.4 : 0); bar.visible = false; parts.g.add(bar); R.bars.add(bar); m.bar = bar;
+  const B = D.MON[d.t], lv = L.isl.lv, boss = !!B.boss, mul = boss ? { hp: 1, dmg: 1 } : D.lvMul(lv), parts = M.mon(d.t, lv);
+  const m = { i, t: d.t, boss, x: d.x, z: d.z, hx: d.x, hz: d.z, hp: Math.round(B.hp * mul.hp), max: Math.round(B.hp * mul.hp), dmg: Math.round(B.dmg * mul.dmg), r: B.r, cd: 0, atk: 0, aggro: false, wt: 0, wx: d.x, wz: d.z, parts, face: Math.random() * 6 };
+  const sc = boss ? B.scale : 1 + (lv - 1) * 0.08;
+  const bar = M.bar(boss ? 3.2 : 1.4, boss ? '#ff2d6a' : '#ff4d4d'); bar.position.y = MON_H[d.t] * sc + (B.fly ? 2.4 : 0) + 0.2; bar.visible = boss; parts.g.add(bar); R.bars.add(bar); m.bar = bar;
   parts.g.userData.pick = { kind: 'mon', m };
-  const lab = M.label(`Lv${lv} ${B.n}`, { h: 0.5 }); lab.position.y = bar.position.y + 0.45; parts.g.add(lab);
+  const lab = M.label(boss ? `👑 BOSS ${t(B.n)}` : `Lv${lv} ${t(B.n)}`, { h: boss ? 0.9 : 0.5, color: boss ? '#ffd0e0' : '#fff' }); lab.position.y = bar.position.y + (boss ? 0.8 : 0.45); parts.g.add(lab);
   L.g.add(parts.g);
   parts.g.position.set(m.x, W.groundY(L.isl, m.x, m.z) + (B.fly ? 2.4 : 0), m.z); parts.g.rotation.y = m.face;
   return m;
@@ -179,8 +211,9 @@ function addBld(L, b, i) {
 }
 function addFlag(L) {
   const st = islS(L.isl.id), p = st.flagAt || W.shoreToward(L.isl, L.isl.x, L.isl.z + 999, -L.isl.r * 0.3);
-  const f = M.flag('#e94f37'); f.position.set(p.x, W.groundY(L.isl, p.x, p.z), p.z); L.g.add(f); L.flag = f;
+  const f = M.flag(); f.position.set(p.x, W.groundY(L.isl, p.x, p.z), p.z); L.g.add(f); L.flag = f;
 }
+function setFlagStyle(st) { S.flagSt = Object.assign({}, st); M.flagTexture(S.flagSt); save(); }
 
 // ---------------- 建築狀態 ----------------
 const raining = () => S.weather.k === 'rain';
@@ -191,10 +224,10 @@ function cropStage(b) {
   return Math.max(0, Math.min(1, f));
 }
 function animals(b) {
-  const A = D.ANIMAL, t = now();
-  if (b.n >= 2 && b.n < A.max) { const k = Math.floor((t - b.bt) / A.breed); if (k > 0) { b.n = Math.min(A.max, b.n + k); b.bt += k * A.breed; } }
-  else b.bt = t;
-  return Math.min(A.eggCap, Math.floor((t - b.at) * b.n / A.eggPeriod));
+  const A = D.ANIMAL, tm = now();
+  if (b.n >= 2 && b.n < A.max) { const k = Math.floor((tm - b.bt) / A.breed); if (k > 0) { b.n = Math.min(A.max, b.n + k); b.bt += k * A.breed; } }
+  else b.bt = tm;
+  return Math.min(A.eggCap, Math.floor((tm - b.at) * b.n / A.eggPeriod));
 }
 function bldVisual(x) {
   const b = x.b, m = x.mesh;
@@ -217,8 +250,10 @@ function atDock() {
   }
   return false;
 }
+// 雷達：所有雷達站裡最高的等級＝能偵測到第幾圈
+function radarLv() { let lv = 0; Object.values(S.isl).forEach(st => (st.b || []).forEach(b => { if (b.t === 'radar') lv = Math.max(lv, b.lv || 1); })); return lv; }
 
-// ---------------- 上岸／回船 ----------------
+// ---------------- 上岸／回船（上岸自動插旗）----------------
 function canLand() {
   if (S.land != null) return null;
   for (const L of RT.loaded.values()) { const e = W.edge(L.isl, S.boat.x, S.boat.z); if (e.d < e.R + 15) return L.isl; }
@@ -233,10 +268,13 @@ function land(isl) {
   RT.p.x = S.px = S.landAt.x; RT.p.z = S.pz = S.landAt.z; RT.p.dest = null; setAct(null);
   RT.dog.x = RT.p.x + 1.2; RT.dog.z = RT.p.z + 1.2;
   S.stats.landed++;
-  if (!islS(isl.id).visited) { islS(isl.id).visited = true; addMood(5); }
-  seatAll(); save();
+  const st = islS(isl.id);
+  if (!st.visited) { st.visited = true; addMood(5); }
+  seatAll();
   if (!S.seen.includes(isl.id)) S.seen.push(isl.id);
-  toast(isl.type === 'maldives' ? '🏝 馬爾地夫！' : `🏝 上岸了（第 ${isl.ring} 圈・Lv${isl.lv}${isl.starter ? '・新手島' : ''}）`, 'good');
+  toast(isl.type === 'maldives' ? t('🏝 馬爾地夫！') : t('🏝 上岸了（第 {r} 圈・Lv{lv}{x}）', { r: isl.ring, lv: isl.lv, x: isl.starter ? t('・新手島') : isl.merchant ? t('・神秘商人之島') : isl.boss ? t('・⚠ BOSS 島') : '' }), 'good');
+  if (!st.flag) plantFlag(true);
+  save();
   if (isl.type === 'maldives' && !S.done && G.UI) { S.done = true; save(); setTimeout(() => G.UI.ending(), 600); }
   R.cam.dist = Math.min(R.cam.dist, 20);
   G.UI && G.UI.refresh();
@@ -259,6 +297,8 @@ function setAct(a) {
   else if (a.kind === 'bld') { const x = RT.loaded.get(S.land).blds[a.bi]; R.selTarget = () => x && ({ x: x.b.x, y: W.groundY(isl, x.b.x, x.b.z), z: x.b.z, r: D.BUILD[x.b.t].r + 0.4 }); }
   else if (a.kind === 'ruin') R.selTarget = () => ({ x: isl.ruin.x, y: W.groundY(isl, isl.ruin.x, isl.ruin.z), z: isl.ruin.z, r: 4 });
   else if (a.kind === 'diesel') R.selTarget = () => ({ x: isl.diesel.x, y: W.groundY(isl, isl.diesel.x, isl.diesel.z), z: isl.diesel.z, r: 2.2 });
+  else if (a.kind === 'merchant') R.selTarget = () => ({ x: isl.merchant.x, y: W.groundY(isl, isl.merchant.x, isl.merchant.z), z: isl.merchant.z, r: 2.4 });
+  else if (a.kind === 'npc') R.selTarget = () => ({ x: isl.npc.x + 0.7, y: W.GRASS_Y, z: isl.npc.z, r: 2.4 });
   else R.selTarget = null;
 }
 
@@ -269,26 +309,24 @@ function tap(h) {
   if (h.kind === 'dog') { pet(); return; }
   if (RT.place) { if ((h.kind === 'ground' || h.kind === 'node' || h.kind === 'bld') && h.isl && h.isl.id === S.land) placeAt(h.point.x, h.point.z); return; }
   if (S.land == null) {
-    if (h.kind === 'sea') { RT.focus = h.m; R.selTarget = () => (h.m.hp > 0 && RT.sea.includes(h.m) ? { x: h.m.x, y: 0.3, z: h.m.z, r: h.m.r + 1 } : null); toast(`🎯 鎖定 ${D.SEA[h.m.t].n}`); return; }
+    if (h.kind === 'sea') { RT.focus = h.m; R.selTarget = () => (h.m.hp > 0 && RT.sea.includes(h.m) ? { x: h.m.x, y: 0.3, z: h.m.z, r: h.m.r + 1 } : null); toast(t('🎯 鎖定 {n}', { n: t(D.SEA[h.m.t].n) })); return; }
     if (h.kind === 'boat') return;
     if (h.kind === 'water') { sailTo(h.point.x, h.point.z); return; }
-    if (h.isl) { const p = W.shoreToward(h.isl, S.boat.x, S.boat.z, 6); setDest(p.x, p.z); hint('靠岸後按「🏝 上岸」'); }
+    if (h.isl) { const p = W.shoreToward(h.isl, S.boat.x, S.boat.z, 6); setDest(p.x, p.z); hint(t('靠岸後按「🏝 上岸」')); }
     return;
   }
   const isl = curIsl(), P = RT.p;
   if (h.kind === 'mon') { setAct({ kind: 'mon', m: h.m }); h.m.aggro = true; return; }
-  if (h.isl && h.isl.id !== S.land) { hint('那是別的島，先回船再開過去'); return; }
+  if (h.isl && h.isl.id !== S.land) { hint(t('那是別的島，先回船再開過去')); return; }
   if (h.kind === 'node') { if (islS(S.land).n[h.i] > now()) return; setAct({ kind: 'node', i: h.i }); return; }
-  if (h.kind === 'bld') { setAct({ kind: 'bld', bi: h.bi }); return; }
-  if (h.kind === 'ruin') { setAct({ kind: 'ruin' }); return; }
-  if (h.kind === 'diesel') { setAct({ kind: 'diesel' }); return; }
+  if (['bld', 'ruin', 'diesel', 'merchant', 'npc'].includes(h.kind)) { setAct({ kind: h.kind, bi: h.bi }); return; }
   if (h.kind === 'ground') { const c = W.clampIn(isl, h.point.x, h.point.z, 0.9); setAct(null); P.dest = c; mark(c.x, W.groundY(isl, c.x, c.z), c.z); return; }
-  if (h.kind === 'water' || h.kind === 'boat') hint('要回船請按「⛵ 回船」');
+  if (h.kind === 'water' || h.kind === 'boat') hint(t('要回船請按「⛵ 回船」'));
 }
 function hint(m) { if (RT.msgT > 0) return; RT.msgT = 1.5; toast(m); }
 function setDest(x, z) { RT.boat.dest = { x, z }; stopFish(); mark(x, 0.5, z); }
 function sailTo(x, z) {
-  if (S.land != null) { toast('先回船上才能開船'); return; }
+  if (S.land != null) { toast(t('先回船上才能開船')); return; }
   const isl = W.islandAt(x, z, 4);
   if (isl) { const p = W.shoreToward(isl, S.boat.x, S.boat.z, 6); setDest(p.x, p.z); return; }
   setDest(x, z);
@@ -302,7 +340,8 @@ function mark(x, y, z) {
 let saveT = 0, slowT = 0;
 function tick(dt) {
   RT.dt = dt; RT.msgT -= dt;
-  if (S.created && R.shift) R.shift = null;
+  const editing = G.UI && G.UI.step;
+  if (!editing && R.shift && !RT.menuCam) R.shift = null;
   if (!S.created) { creatorCam(dt); boatTick(dt); animAll(dt); R.setEnv(hour(), S.weather.k, 0); R.frame(dt, 0); return; }
   S.time += dt * 2;
   S.weather.left -= dt * 2;
@@ -310,8 +349,8 @@ function tick(dt) {
     const old = S.weather.k;
     S.weather.k = G.pickW(Object.entries(D.WEATHER).map(([k, w]) => [k, w.w]));
     S.weather.left = rnd(120, 360);
-    if (S.weather.k !== old) toast(`${D.WEATHER[S.weather.k].i} 天氣變成${D.WEATHER[S.weather.k].n}了`);
-    if (old === 'rain' && (S.weather.k === 'sun' || S.weather.k === 'cloud') && !isNight()) { RT.rainbow = 60; addMood(15); toast('🌈 雨停了，天空出現彩虹！（情緒 +15）', 'good'); }
+    if (S.weather.k !== old) toast(t('{i} 天氣變成{n}了', { i: D.WEATHER[S.weather.k].i, n: t(D.WEATHER[S.weather.k].n) }));
+    if (old === 'rain' && (S.weather.k === 'sun' || S.weather.k === 'cloud') && !isNight()) { RT.rainbow = 60; addMood(15); toast(t('🌈 雨停了，天空出現彩虹！（情緒 +15）'), 'good'); }
   }
   survive(dt);
   events(dt);
@@ -319,15 +358,25 @@ function tick(dt) {
   if (S.land != null) landTick(dt); else { seaTick(dt); fishTick(dt); }
   weaponsTick(dt);
   stream(false);
+  RT.sk.spin = Math.max(0, RT.sk.spin - dt); RT.sk.wave = Math.max(0, RT.sk.wave - dt);
   if ((slowT -= dt) <= 0) {
     slowT = 0.5;
-    tutCheck(); respawnTick();
-    RT.loaded.forEach(L => L.blds.forEach(x => x && bldVisual(x)));
+    tutCheck(); respawnTick(); marketTick();
+    RT.loaded.forEach(L => L.blds.forEach(x => { if (!x) return; bldVisual(x); if (x.mesh.userData.spin) x.mesh.userData.spin.rotation.y += 0.4; }));
     G.UI && G.UI.slow();
   }
   if ((saveT += dt) > 8) { saveT = 0; save(); }
-  const c = R.cam, tg = S.land != null ? RT.p : { x: S.boat.x, y: 0.5, z: S.boat.z }, k = Math.min(1, dt * 5);
-  c.tx += (tg.x - c.tx) * k; c.ty += ((tg.y || 0.5) - c.ty) * k; c.tz += (tg.z - c.tz) * k;
+  const c = R.cam, k = Math.min(1, dt * 5);
+  if (editing) creatorCam(dt);
+  else if (G.UI && G.UI.menu === 'ship') {   // 船隻改造：鏡頭對著船慢慢轉
+    const p = MD.boat.g.position; RT.menuCam = true;
+    c.tx += (p.x - c.tx) * k; c.ty += (p.y + 1 - c.ty) * k; c.tz += (p.z - c.tz) * k; c.dist += ((window.innerWidth >= 900 ? 14 : 24) - c.dist) * k; c.pitch += (0.42 - c.pitch) * k; c.yaw += dt * 0.25;
+    R.shift = window.innerWidth >= 900 ? { x: 0.22, y: 0 } : { x: 0, y: 0.3 };
+  } else {
+    if (RT.menuCam) { RT.menuCam = false; R.shift = null; c.dist = 26; }
+    const tg = S.land != null ? RT.p : { x: S.boat.x, y: 0.5, z: S.boat.z };
+    c.tx += (tg.x - c.tx) * k; c.ty += ((tg.y || 0.5) - c.ty) * k; c.tz += (tg.z - c.tz) * k;
+  }
   const dm = Math.hypot(S.boat.x - W.MAL.x, S.boat.z - W.MAL.z);
   RT.flash = Math.max(0, RT.flash - dt * 4);
   R.setEnv(hour(), dm < 380 ? 'sun' : S.weather.k, 0, Math.max(0, Math.min(1, (380 - dm) / 120)));
@@ -345,34 +394,47 @@ function survive(dt) {
   if (S.land == null) S.mood = Math.min(100, S.mood + dt * shipStats().mood / 60);
   if (S.sup <= 0) S.hp -= dt * 0.6;
   if (S.sup > 40 && S.mood >= D.MOOD_LO && S.hp < st.maxHp) S.hp = Math.min(st.maxHp, S.hp + dt * 0.4);
-  RT.petCd = Math.max(0, RT.petCd - dt);
-  if (S.mood < 40 && (RT.moodHint -= dt) <= 0) { RT.moodHint = 90; toast(`🐱 船長：你看起來心情不好……摸摸${S.dog.name}吧！`); }
+  RT.petCd = Math.max(0, RT.petCd - dt); RT.spamT -= dt; if (RT.spamT <= 0) RT.spam = 0;
+  if (S.mood < 40 && (RT.moodHint -= dt) <= 0) { RT.moodHint = 90; toast(t('🐱 船長：你看起來心情不好……摸摸{d}吧！', { d: S.dog.name })); }
   if (S.hp <= 0) {
-    if (S.land != null) { board(); toast(`💫 你昏倒了……${S.dog.name}把你拖回船上`, 'bad'); }
-    else toast('💫 你昏倒了……船長貓餵了你一點東西', 'bad');
+    if (S.land != null) { board(); toast(t('💫 你昏倒了……{d}把你拖回船上', { d: S.dog.name }), 'bad'); }
+    else toast(t('💫 你昏倒了……船長貓餵了你一點東西'), 'bad');
     S.hp = st.maxHp * 0.4; S.sup = Math.max(S.sup, 30); addMood(10);
   }
 }
+// 摸狗：冷卻中連續點約 15 下 → 狗狗說「好啦～給你摸摸啦」舔主人，情緒額外加、冷卻 36 秒
 function pet() {
-  if (RT.petCd > 0) { hint(`${S.dog.name}剛被摸過，等一下再摸（${Math.ceil(RT.petCd)} 秒）`); return; }
-  RT.petCd = D.PET.cd; RT.dog.happy = 1.6; S.stats.pets++;
-  const p = MD.dm ? MD.dm.g.getWorldPosition(new T.Vector3()) : V(0, 0, 0), add = Math.round(D.PET.mood * (1 + stats().pet / 100));
+  const dogPos = () => (MD.dm ? MD.dm.g.getWorldPosition(new T.Vector3()) : V(0, 0, 0));
+  if (RT.petCd > 0) {
+    RT.spam++; RT.spamT = 2.5;
+    const p = dogPos(); R.float('♥?'.repeat(1 + RT.spam % 3), p.clone().setY(p.y + 1.8), 'mood');
+    if (RT.spam >= D.PET_SPAM.taps) {
+      RT.spam = 0; RT.petCd = D.PET_SPAM.cd; RT.dog.happy = 3; S.stats.pets++;
+      addMood(D.PET_SPAM.mood, p.clone().setY(p.y + 2.4)); R.hearts(p); R.hearts(p);
+      if (MD.dm) R.say(MD.dm.g, t(D.PET_SPAM.say), 1.9);
+      toast(t('🐕 {d}：「{s}」（舔舔主人，情緒 +{n}）', { d: S.dog.name, s: t(D.PET_SPAM.say), n: D.PET_SPAM.mood }), 'good');
+    } else if (RT.spam === 1) hint(t('{d}剛被摸過（{s} 秒）……再一直摸看看？', { d: S.dog.name, s: Math.ceil(RT.petCd) }));
+    return;
+  }
+  RT.petCd = D.PET.cd; RT.dog.happy = 1.6; S.stats.pets++; RT.spam = 0;
+  const p = dogPos(), add = Math.round(D.PET.mood * (1 + stats().pet / 100));
   addMood(add, p.clone().setY(p.y + 2.2));
   R.hearts(p);
   const lines = ['尾巴搖得像螺旋槳', '開心地翻肚子', '舔了你的手', '把頭靠過來蹭蹭', '汪！'];
-  toast(`🐕 ${S.dog.name}${lines[ri(0, lines.length - 1)]}（情緒 +${add}）`, 'good');
+  toast(t('🐕 {d}{l}（情緒 +{n}）', { d: S.dog.name, l: t(lines[ri(0, lines.length - 1)]), n: add }), 'good');
   G.UI && G.UI.refresh();
 }
-// 特殊事件：海豚、夕陽（彩虹在天氣變化時）
 function events(dt) {
-  const h = hour(), day = Math.floor(S.time / 1440);
-  if (h >= 17.8 && h < 18.6 && S.sunsetDay !== day && S.land == null) { S.sunsetDay = day; addMood(8); toast('🌅 好美的夕陽……（情緒 +8）', 'good'); }
+  const h = hour(), dd = day();
+  S.found = S.found || {};
+  W.landmarks.forEach(l => { if (!S.found[l.id] && Math.hypot(S.boat.x - l.x, S.boat.z - l.z) < 90) { S.found[l.id] = 1; addMood(10); toast(t('🗿 發現了{n}！（情緒 +10）', { n: t(l.n) }), 'good'); if (!S.seen.includes('L' + l.id)) S.seen.push('L' + l.id); } });
+  if (h >= 17.8 && h < 18.6 && S.sunsetDay !== dd && S.land == null) { S.sunsetDay = dd; addMood(8); toast(t('🌅 好美的夕陽……（情緒 +8）'), 'good'); }
   if (S.land != null || isNight()) return;
   if ((RT.evT -= dt) <= 0) {
     RT.evT = rnd(150, 300);
     if (S.tut < 3) return;
     const a = Math.random() * 6.28, p = V(S.boat.x + Math.cos(a) * 14, 0, S.boat.z + Math.sin(a) * 14);
-    R.dolphins(p); addMood(12); toast('🐬 海豚跳出水面陪你一起航行！（情緒 +12）', 'good');
+    R.dolphins(p); addMood(12); toast(t('🐬 海豚跳出水面陪你一起航行！（情緒 +12）'), 'good');
   }
 }
 
@@ -391,7 +453,7 @@ function boatTick(dt) {
       let blocked = false;
       for (const L of RT.loaded.values()) { const e = W.edge(L.isl, nx, nz); if (e.d < e.R + 3.5) { blocked = true; break; } }
       if (Math.hypot(nx - W.T101.x, nz - W.T101.z) < W.T101.r + 3) blocked = true;
-      // 圈圈邊界：沒油了（往內開不擋）
+      if (W.landmarks.some(l => Math.hypot(nx - l.x, nz - l.z) < l.r + 3)) blocked = true;
       if (S.ring < D.RING_COUNT && Math.hypot(nx, nz) > D.RINGS[S.ring - 1] && Math.hypot(nx, nz) > Math.hypot(b.x, b.z)) {
         blocked = true;
         if (RT.fuelT <= 0) { RT.fuelT = 3; G.UI && G.UI.fuel(); }
@@ -402,23 +464,23 @@ function boatTick(dt) {
   } else bt.spd = 0;
   RT.fuelT -= dt;
   if (MD.boat) {
-    const g = MD.boat.g, t = R.t, fw = W.wave(b.x - Math.sin(b.yaw) * 3, b.z - Math.cos(b.yaw) * 3, t), bw = W.wave(b.x + Math.sin(b.yaw) * 3, b.z + Math.cos(b.yaw) * 3, t);
-    g.position.set(b.x, (fw + bw) / 2 * 0.8 + 0.1, b.z); g.rotation.y = b.yaw; g.rotation.x = (fw - bw) * 0.08; g.rotation.z = Math.sin(t * 1.3) * 0.03 * W.waveAmp;
+    const g = MD.boat.g, tt = R.t, fw = W.wave(b.x - Math.sin(b.yaw) * 3, b.z - Math.cos(b.yaw) * 3, tt), bw = W.wave(b.x + Math.sin(b.yaw) * 3, b.z + Math.cos(b.yaw) * 3, tt);
+    g.position.set(b.x, (fw + bw) / 2 * 0.8 + 0.1, b.z); g.rotation.y = b.yaw; g.rotation.x = (fw - bw) * 0.08; g.rotation.z = Math.sin(tt * 1.3) * 0.03 * W.waveAmp;
   }
 }
 function useDiesel() {
   if (S.ring >= D.RING_COUNT) return false;
-  if (!(S.inv.diesel > 0)) { toast('沒有船柴油', 'bad'); return false; }
+  if (!(S.inv.diesel > 0)) { toast(t('沒有船柴油'), 'bad'); return false; }
   S.inv.diesel--; S.ring++;
-  toast(`⛽ 加滿柴油！可以開往第 ${S.ring} 圈了${S.ring === D.RING_COUNT ? '——馬爾地夫就在這一圈的北方！' : ''}`, 'good');
+  toast(t('⛽ 加滿柴油！可以開往第 {r} 圈了', { r: S.ring }) + (S.ring === D.RING_COUNT ? t('——馬爾地夫就在這一圈的北方！') : ''), 'good');
   save(); G.UI && G.UI.refresh();
   return true;
 }
 
-// ---------------- 釣魚 ----------------
+// ---------------- 釣魚（也會釣到材料、裝備、頭飾）----------------
 function fishStart() {
   if (S.land != null) return;
-  if (RT.boat.dest) { toast('船停下來才能釣魚'); return; }
+  if (RT.boat.dest) { toast(t('船停下來才能釣魚')); return; }
   RT.fish = { ph: 'wait', t: rnd(2.5, 6) * (S.rod ? 0.6 : 1) };
   if (!MD.bob) { MD.bob = new T.Group(); M.add(MD.bob, new T.IcosahedronGeometry(0.25, 0), '#e53935'); M.add(MD.bob, new T.IcosahedronGeometry(0.18, 0), '#ffffff', 0, 0.2, 0); R.add(MD.bob); }
   MD.bob.visible = true;
@@ -430,45 +492,72 @@ function fishTick(dt) {
   if (RT.boat.dest) { stopFish(); return; }
   f.t -= dt;
   if (f.ph === 'wait' && f.t <= 0) { f.ph = 'bite'; f.t = 1.5; }
-  else if (f.ph === 'bite' && f.t <= 0) { f.ph = 'wait'; f.t = rnd(2.5, 6) * (S.rod ? 0.6 : 1); toast('魚跑掉了……'); }
+  else if (f.ph === 'bite' && f.t <= 0) { f.ph = 'wait'; f.t = rnd(2.5, 6) * (S.rod ? 0.6 : 1); toast(t('魚跑掉了……')); }
   const b = S.boat, x = b.x + Math.cos(b.yaw) * 4.5 - Math.sin(b.yaw) * 1.5, z = b.z - Math.sin(b.yaw) * 4.5 - Math.cos(b.yaw) * 1.5;
   MD.bob.position.set(x, W.wave(x, z, R.t) + (f.ph === 'bite' ? -0.35 + Math.sin(R.t * 30) * 0.12 : 0.05), z);
   G.UI.fishUI(f.ph);
 }
+function gainEquip(pool, p) {
+  const list = pool.filter(id => !S.own[id]);
+  if (!list.length) { give({ gold: ri(10, 30) }, p); return null; }
+  const id = list[ri(0, list.length - 1)]; S.own[id] = 1;
+  const e = D.EQUIP[id];
+  if (p) R.float(`✨${t(e.n)}`, p, 'mood');
+  toast(t('✨ 得到裝備：{n}！（到選單 → 裝備換上）', { n: t(e.n) }), 'good');
+  return id;
+}
 function reel() {
   const f = RT.fish; if (!f) return;
-  if (f.ph !== 'bite') { toast('太早了，魚被嚇跑了'); f.t = rnd(2.5, 5) * (S.rod ? 0.6 : 1); return; }
+  if (f.ph !== 'bite') { toast(t('太早了，魚被嚇跑了')); f.t = rnd(2.5, 5) * (S.rod ? 0.6 : 1); return; }
   let k = G.pickW(D.FISH[S.rod ? 'good' : 'basic']);
-  if (k === 'seed') k = ['seed_potato', 'seed_corn', 'seed_tomato'][ri(0, 2)];
-  give({ [k]: k === 'metal' ? ri(3, 6) : 1 }, MD.bob.position.clone().setY(1.5));
-  if (k === 'goldfish') addMood(5);
+  const p = MD.bob.position.clone().setY(1.5);
+  if (k === 'equip') { toast(t('🎣 好重！釣到了一件裝備！'), 'good'); gainEquip(Object.keys(D.EQUIP).filter(id => D.EQUIP[id].slot !== 'head' && (D.EQUIP[id].cost || D.EQUIP[id].boss) && D.EQUIP[id].slot !== 'weapon' || ['club', 'spear', 'machete', 'anchor', 'sharkblade'].includes(id)), p); }
+  else if (k === 'hw') { toast(t('🎣 釣到一頂……頭飾？'), 'good'); gainEquip(D.HEADWEAR.map(h => 'hw_' + h), p); }
+  else if (k === 'mat') give({ [D.MATS[ri(0, 2)]]: ri(6, 15) }, p);
+  else {
+    if (k === 'seed') k = ['seed_potato', 'seed_corn', 'seed_tomato'][ri(0, 2)];
+    give({ [k]: k === 'metal' ? ri(3, 6) : 1 }, p);
+    if (k === 'goldfish') addMood(5);
+  }
   R.splash(MD.bob.position);
   RT.p.anim = 'attack'; RT.p.at = 0;
-  S.stats.fish++;
+  S.stats.fish++; gainXP(D.XP.fish);
   f.ph = 'wait'; f.t = rnd(2.5, 6) * (S.rod ? 0.6 : 1);
 }
 
-// ---------------- 海怪＋船載武器 ----------------
-const SEA_Y = { shark: -0.15, squid: -1.0, serpent: 0 };
-function spawnSea() {
-  const b = S.boat, lv = Math.min(5, W.ringAt(b.x, b.z));
-  const t = lv >= 5 && Math.random() < 0.4 ? 'serpent' : G.pickW(D.SEA_POOL[lv]);
-  const a = Math.random() * Math.PI * 2, x = b.x + Math.cos(a) * 130, z = b.z + Math.sin(a) * 130;
-  if (W.islandAt(x, z, 6)) return;
-  const B = D.SEA[t], mul = D.lvMul(lv), parts = M.mon(t, lv);
-  const m = { t, x, z, hp: Math.round(B.hp * mul.hp), max: Math.round(B.hp * mul.hp), dmg: Math.round(B.dmg * mul.dmg), r: B.r, cd: 1, aggro: false, parts, yaw: 0, wx: x, wz: z, wt: 0, ph: Math.random() * 6 };
-  const bar = M.bar(2.4); bar.position.y = t === 'squid' ? 5.5 : 3; bar.visible = false; parts.g.add(bar); R.bars.add(bar); m.bar = bar;
-  const lab = M.label(`Lv${lv} ${B.n}`, { h: 0.7 }); lab.position.y = bar.position.y + 0.6; parts.g.add(lab);
+// ---------------- 海怪＋海上 BOSS＋船載武器 ----------------
+const SEA_Y = { shark: -0.15, squid: -1.0, serpent: 0, whitewhale: -0.4, nautilus: -1.4, hydra: -0.5, jelly: -0.3, angler: -0.5, isopod: -0.5 };
+const SEA_BAR = { shark: 3, squid: 5.5, serpent: 3, whitewhale: 3.6, nautilus: 6.2, hydra: 7.5, jelly: 3, angler: 3.2, isopod: 2.6 };
+function makeSea(tp, x, z, lv, sid) {
+  const B = D.SEA[tp], boss = !!B.boss, mul = boss ? { hp: 1, dmg: 1 } : D.lvMul(lv), parts = M.mon(tp, lv);
+  const m = { t: tp, boss, sid, x, z, hp: Math.round(B.hp * mul.hp), max: Math.round(B.hp * mul.hp), dmg: Math.round(B.dmg * mul.dmg), r: B.r, cd: 1, aggro: boss, parts, yaw: 0, wx: x, wz: z, wt: 0, ph: Math.random() * 6 };
+  const bar = M.bar(boss ? 4.5 : 2.4, boss ? '#ff2d6a' : '#ff4d4d'); bar.position.y = SEA_BAR[tp]; bar.visible = boss; parts.g.add(bar); R.bars.add(bar); m.bar = bar;
+  const lab = M.label(boss ? `👑 BOSS ${t(B.n)}` : `Lv${lv} ${t(B.n)}`, { h: boss ? 1.1 : 0.7, color: boss ? '#ffd0e0' : '#fff' }); lab.position.y = bar.position.y + (boss ? 1 : 0.6); parts.g.add(lab);
   parts.g.userData.pick = { kind: 'sea', m }; R.add(parts.g); R.picks.add(parts.g);
   RT.sea.push(m);
+  return m;
+}
+function spawnSea() {
+  const b = S.boat, lv = Math.min(5, W.ringAt(b.x, b.z));
+  const tp = lv >= 5 && Math.random() < 0.4 ? 'serpent' : G.pickW(D.SEA_POOL[lv]);
+  const a = Math.random() * Math.PI * 2, x = b.x + Math.cos(a) * 130, z = b.z + Math.sin(a) * 130;
+  if (W.islandAt(x, z, 6)) return;
+  makeSea(tp, x, z, lv);
 }
 function seaTick(dt) {
   const b = S.boat, dO = Math.hypot(b.x, b.z), dm = Math.hypot(b.x - W.MAL.x, b.z - W.MAL.z), ss = shipStats();
-  const lv = Math.min(5, W.ringAt(b.x, b.z)), cap = 1 + Math.floor(lv / 2);
-  if (dO > 230 && S.tut >= 4 && dm > 380) { RT.seaT -= dt; if (RT.seaT <= 0 && RT.sea.length < cap) { RT.seaT = rnd(28, 55); spawnSea(); } }
+  const ring = W.ringAt(b.x, b.z), lv = Math.min(5, ring), near = dm < 1500 ? 2 : 0;   // 越靠近馬爾地夫怪越多
+  const cap = D.SEA_CAP(lv) + near, normal = RT.sea.filter(m => !m.boss).length;
+  if (dO > 230 && S.tut >= 4 && dm > 380) { RT.seaT -= dt * (1 + 0.25 * (lv - 1) + near * 0.3); if (RT.seaT <= 0 && normal < cap) { RT.seaT = rnd(28, 55); spawnSea(); } }
+  // 海上 BOSS：開進 BOSS 海域就出現
+  W.seaBoss.forEach(sb => {
+    if (Math.hypot(sb.x - b.x, sb.z - b.z) > 170 || S.bossT['S' + sb.id] > now() || RT.sea.some(m => m.sid === sb.id)) return;
+    makeSea(sb.t, sb.x, sb.z, sb.ring, sb.id);
+    toast(t('⚠ 海上 BOSS「{n}」出現了！', { n: t(D.SEA[sb.t].n) }), 'bad');
+  });
   for (let i = RT.sea.length - 1; i >= 0; i--) {
     const m = RT.sea[i], B = D.SEA[m.t], dx = b.x - m.x, dz = b.z - m.z, d = Math.hypot(dx, dz);
-    if (d > 330 || dm < 380) { R.remove(m.parts.g); R.bars.delete(m.bar); R.picks.delete(m.parts.g); RT.sea.splice(i, 1); if (RT.focus === m) RT.focus = null; continue; }
+    if (d > (m.boss ? 400 : 330) || dm < 380) { R.remove(m.parts.g); R.bars.delete(m.bar); R.picks.delete(m.parts.g); RT.sea.splice(i, 1); if (RT.focus === m) RT.focus = null; continue; }
     if (d < 95) m.aggro = true;
     let vx = 0, vz = 0;
     if (m.aggro) {
@@ -497,7 +586,7 @@ function seaTick(dt) {
       P.head.position.set(0, 2 + Math.sin(ph) * 0.8, 0);
       P.seg.forEach((s, k) => { s.position.set(Math.sin(ph - k * 0.6) * 0.8, Math.sin(ph - (k + 1) * 0.7) * 2.2 - 0.3, 1.6 + k * 1.3); });
     }
-    M.animMon(m.parts, m.t, R.t + m.ph, true, 0);
+    M.animMon(m.parts, m.t, R.t + m.ph, true, m.cd > B.cd - 0.3 ? 1 : 0);
   }
 }
 function sink() {
@@ -506,7 +595,7 @@ function sink() {
   const flags = Object.keys(S.isl).filter(id => S.isl[id].flag).map(Number);
   const tgt = flags.length ? flags.map(id => W.islands[id]).sort((a, b) => Math.hypot(a.x - S.boat.x, a.z - S.boat.z) - Math.hypot(b.x - S.boat.x, b.z - S.boat.z))[0] : W.islands[0];
   placeBoatAt(tgt);
-  toast('🚨 船被打壞了！船長貓把破船拖回最近的旗子……（船 HP 剩 30%）', 'bad');
+  toast(t('🚨 船被打壞了！船長貓把破船拖回最近的旗子……（船 HP 剩 30%）'), 'bad');
 }
 function weaponsTick(dt) {
   if (S.land != null) return;
@@ -514,9 +603,9 @@ function weaponsTick(dt) {
   for (const k of ['harpoon', 'cannon', 'missile']) {
     const lv = S.ship.lv[k]; if (!lv) continue;
     const W2 = D.SHIP[k], range = W2.range; bt.cds[k] = (bt.cds[k] || 0) - dt;
-    const inR = m => m && m.hp > 0 && Math.hypot(m.x - b.x, m.z - b.z) <= range;
+    const inR = m => m && m.hp > 0 && Math.hypot(m.x - b.x, m.z - b.z) <= range + m.r;
     let tg = RT.sea.includes(RT.focus) && inR(RT.focus) ? RT.focus : null;
-    if (!tg) { let best = 1e9; RT.sea.forEach(m => { const d = Math.hypot(m.x - b.x, m.z - b.z); if (d <= range && d < best) { best = d; tg = m; } }); }
+    if (!tg) { let best = 1e9; RT.sea.forEach(m => { const d = Math.hypot(m.x - b.x, m.z - b.z); if (inR(m) && d < best) { best = d; tg = m; } }); }
     const mt = MD.boat && MD.boat.mounts[k];
     if (mt && tg) mt.rotation.y = Math.atan2(-(tg.x - b.x), -(tg.z - b.z)) - b.yaw;
     if (!tg || bt.cds[k] > 0) continue;
@@ -526,6 +615,10 @@ function weaponsTick(dt) {
     R.shot(from, to, k, () => { if (target.hp > 0 && RT.sea.includes(target)) hurtSea(target, dmg); R.burst(to, k === 'harpoon' ? '#c8ccd2' : '#ff9a3a', k === 'missile' ? 16 : 6, k === 'missile' ? 9 : 5); });
   }
 }
+function bossLoot(B, p) {
+  give(rollDrops(B.drops), p);
+  if (B.loot) gainEquip(B.loot, p);
+}
 function hurtSea(m, dmg) {
   if (m.hp <= 0) return;
   m.hp -= dmg; m.aggro = true; m.bar.visible = true; m.bar.set(m.hp / m.max);
@@ -533,10 +626,12 @@ function hurtSea(m, dmg) {
   if (m.hp <= 0) {
     const i = RT.sea.indexOf(m); if (i >= 0) RT.sea.splice(i, 1);
     R.remove(m.parts.g); R.bars.delete(m.bar); R.picks.delete(m.parts.g); if (RT.focus === m) { RT.focus = null; R.selTarget = null; }
-    R.burst(V(m.x, 1, m.z), '#b03a2e', 18, 8);
+    R.burst(V(m.x, 1, m.z), '#b03a2e', m.boss ? 40 : 18, m.boss ? 14 : 8);
     S.stats.seaKills++;
-    give(rollDrops(D.SEA[m.t].drops), V(m.x, 3, m.z));
-    toast(`🎉 打倒了 ${D.SEA[m.t].n}！`, 'good');
+    const B = D.SEA[m.t];
+    if (m.boss) { S.bossT['S' + m.sid] = now() + D.BOSS_RESPAWN; S.stats.bosses++; gainXP(D.XP.seaBoss * Math.max(2, (W.seaBoss[m.sid] || {}).ring || 2)); bossLoot(B, V(m.x, 4, m.z)); addMood(D.MOOD_GAIN.boss); toast(t('👑 打倒海上 BOSS「{n}」！', { n: t(B.n) }), 'good'); }
+    else { gainXP(D.XP.sea * Math.min(5, W.ringAt(m.x, m.z))); addMood(D.MOOD_GAIN.kill); give(rollDrops(B.drops), V(m.x, 3, m.z)); toast(t('🎉 打倒了 {n}！', { n: t(B.n) }), 'good'); }
+    save();
   }
 }
 
@@ -548,10 +643,12 @@ function landTick(dt) {
   if (P.act) {
     const a = P.act; let tx, tz, reach;
     if (a.kind === 'node') { const n = isl.nodes[a.i]; if (st.n[a.i] > now()) setAct(null); else { tx = n.x; tz = n.z; reach = 1.9 * n.s; } }
-    else if (a.kind === 'mon') { if (a.m.hp <= 0 || !L.mons.includes(a.m)) setAct(null); else { tx = a.m.x; tz = a.m.z; reach = a.m.r + 1.4; } }
+    else if (a.kind === 'mon') { if (a.m.hp <= 0 || !L.mons.includes(a.m)) setAct(null); else { tx = a.m.x; tz = a.m.z; reach = a.m.r * (a.m.boss ? 1.2 : 1) + 1.4; } }
     else if (a.kind === 'bld') { const x = L.blds[a.bi]; if (!x) setAct(null); else { tx = x.b.x; tz = x.b.z; reach = D.BUILD[x.b.t].r + 1.4; } }
     else if (a.kind === 'ruin') { tx = isl.ruin.x; tz = isl.ruin.z; reach = 5; }
     else if (a.kind === 'diesel') { if (st.dsl) setAct(null); else { tx = isl.diesel.x; tz = isl.diesel.z; reach = 2.4; } }
+    else if (a.kind === 'merchant') { tx = isl.merchant.x; tz = isl.merchant.z; reach = 3; }
+    else if (a.kind === 'npc') { tx = isl.npc.x; tz = isl.npc.z; reach = 3; }
     else if (a.kind === 'boat') { tx = S.landAt.x; tz = S.landAt.z; reach = 1.2; }
     if (P.act) {
       const d = Math.hypot(tx - P.x, tz - P.z);
@@ -566,6 +663,8 @@ function landTick(dt) {
         else if (a.kind === 'bld') { setAct(null); G.UI.sheet('bld:' + a.bi); }
         else if (a.kind === 'ruin') { setAct(null); investigate(); }
         else if (a.kind === 'diesel') { setAct(null); takeDiesel(L); }
+        else if (a.kind === 'merchant') { setAct(null); G.UI.shop(); }
+        else if (a.kind === 'npc') { setAct(null); G.UI.npcTalk(); }
         else if (a.kind === 'boat') { setAct(null); board(); return; }
       }
     }
@@ -596,7 +695,7 @@ function landTick(dt) {
     S.inv[k] = (S.inv[k] || 0) + n;
     R.float(`${D.ITEMS[k].i}+${n}`, V(RT.dog.x, 2, RT.dog.z), 'loot');
     RT.dog.happy = 1;
-    toast(`🐕 ${S.dog.name} 挖到了 ${D.ITEMS[k].i}${D.ITEMS[k].n} ×${n}！`, 'good');
+    toast(t('🐕 {d} 挖到了 {i} ×{n}！', { d: S.dog.name, i: D.ITEMS[k].i + t(D.ITEMS[k].n), n }), 'good');
   }
 }
 function gather(L, i, ss) {
@@ -608,32 +707,42 @@ function gather(L, i, ss) {
   R.burst(V(n.x, 1.5, n.z), n.k === 'rock' ? '#9aa0a6' : n.k === 'scrap' ? '#8a5a3a' : '#5cae48', 6, 4);
   if (bag.wood) S.stats.wood += bag.wood;
   give(bag, V(n.x, 2.5, n.z), true);
+  gainXP(D.XP.gather);
 }
 function takeDiesel(L) {
   const st = islS(L.isl.id); if (st.dsl) return;
   st.dsl = true; if (L.barrel) { L.g.remove(L.barrel); L.barrel = null; }
   give({ diesel: 1 }, V(L.isl.diesel.x, 2.5, L.isl.diesel.z));
-  addMood(10);
-  toast('🛢 找到一桶船柴油！開到圈圈邊界就能加油前進', 'good'); save();
+  addMood(10); gainXP(D.XP.diesel);
+  toast(t('🛢 找到一桶船柴油！開到圈圈邊界就能加油前進'), 'good'); save();
 }
-function hurtMon(L, m, dmg) {
+function hurtMon(L, m, dmg, fx) {
   if (m.hp <= 0) return;
   m.hp -= dmg; m.aggro = true; m.bar.visible = true; m.bar.set(m.hp / m.max); RT.combatT = R.t;
-  R.float(`-${dmg}`, V(m.x, 2.5, m.z), 'dmg');
+  R.float(`-${dmg}`, V(m.x, 2.5 + (m.boss ? 3 : 0), m.z), fx || 'dmg');
   if (m.hp <= 0) {
     const i = L.mons.indexOf(m); if (i >= 0) L.mons.splice(i, 1);
     L.g.remove(m.parts.g); R.bars.delete(m.bar);
-    islS(L.isl.id).m[m.i] = now() + 240000;
-    R.burst(V(m.x, 1, m.z), '#e8e0c8', 12, 6);
+    R.burst(V(m.x, 1, m.z), '#e8e0c8', m.boss ? 36 : 12, m.boss ? 10 : 6);
     S.stats.kills++;
-    give(rollDrops(D.MON[m.t].drops), V(m.x, 2.5, m.z));
+    const B = D.MON[m.t];
+    if (m.boss) {
+      S.bossT['L' + L.isl.id] = now() + D.BOSS_RESPAWN; S.stats.bosses++;
+      gainXP(D.XP.boss * L.isl.ring); bossLoot(B, V(m.x, 4, m.z)); addMood(D.MOOD_GAIN.boss);
+      toast(t('👑 打倒 BOSS「{n}」！', { n: t(B.n) }), 'good');
+    } else {
+      islS(L.isl.id).m[m.i] = now() + 240000;
+      gainXP(D.XP.kill * L.isl.lv); addMood(D.MOOD_GAIN.kill);
+      give(rollDrops(B.drops), V(m.x, 2.5, m.z));
+    }
     if (RT.p.act && RT.p.act.m === m) setAct(null);
+    save();
   }
 }
 function monTick(L, m, dt) {
   const B = D.MON[m.t], P = RT.p, dx = P.x - m.x, dz = P.z - m.z, dp = Math.hypot(dx, dz);
-  if (!m.aggro && dp < B.aggro) m.aggro = true;
-  if (m.aggro && Math.hypot(m.x - m.hx, m.z - m.hz) > 26) { m.aggro = false; m.wx = m.hx; m.wz = m.hz; m.wt = 4; }
+  if (!m.aggro && dp < B.aggro) { m.aggro = true; if (m.boss) toast(t('⚠ BOSS「{n}」盯上你了！', { n: t(B.n) }), 'bad'); }
+  if (m.aggro && Math.hypot(m.x - m.hx, m.z - m.hz) > (m.boss ? 40 : 26)) { m.aggro = false; m.wx = m.hx; m.wz = m.hz; m.wt = 4; }
   let vx = 0, vz = 0;
   m.atk = Math.max(0, m.atk - dt * 3);
   if (m.aggro) {
@@ -642,9 +751,13 @@ function monTick(L, m, dt) {
       m.cd -= dt; m.yaw = Math.atan2(-dx, -dz);
       if (m.cd <= 0) {
         m.cd = B.cd; m.atk = 1;
-        const st = stats(), dmg = Math.max(1, Math.round(m.dmg * (1 - st.def / (st.def + 40))));
-        S.hp -= dmg; RT.combatT = R.t; R.float(`-${dmg}`, V(P.x, 2.8, P.z), 'hurt');
-        if (S.hp <= 0) { S.hp = st.maxHp * 0.4; S.sup = Math.max(S.sup, 30); toast(`💫 你被打昏了……${S.dog.name}把你拖回船上`, 'bad'); board(); return; }
+        const st = stats();
+        if (Math.random() * 100 < st.dodge) { R.float(t('閃開！'), V(P.x, 2.8, P.z), 'loot'); }
+        else {
+          const dmg = Math.max(1, Math.round(m.dmg * (1 - st.def / (st.def + 40))));
+          S.hp -= dmg; RT.combatT = R.t; R.float(`-${dmg}`, V(P.x, 2.8, P.z), 'hurt');
+          if (S.hp <= 0) { S.hp = st.maxHp * 0.4; S.sup = Math.max(S.sup, 30); toast(t('💫 你被打昏了……{d}把你拖回船上', { d: S.dog.name }), 'bad'); board(); return; }
+        }
       }
     }
   } else {
@@ -664,7 +777,7 @@ function dogTick(L, dt) {
   const dx = tx - dg.x, dz = tz - dg.z, d = Math.hypot(dx, dz);
   let moving = false;
   if (d > stop) { const s = Math.min(d - stop, (d > 8 ? 9 : 6.5) * dt); dg.x += dx / d * s; dg.z += dz / d * s; dg.dx = dx; dg.dz = dz; moving = true; }
-  else if (tg) { dg.dx = dx; dg.dz = dz; dg.cd -= dt; if (dg.cd <= 0) { dg.cd = 1.0; dg.anim = 'attack'; dg.at = 0; hurtMon(L, tg, D.DOG_DMG + Math.floor(S.stats.kills / 15)); } }
+  else if (tg) { dg.dx = dx; dg.dz = dz; dg.cd -= dt; if (dg.cd <= 0) { dg.cd = 1.0; dg.anim = 'attack'; dg.at = 0; hurtMon(L, tg, D.DOG_DMG + Math.floor(S.stats.kills / 15) + S.lv); } }
   const c = W.clampIn(isl, dg.x, dg.z, 0.93); dg.x = c.x; dg.z = c.z;
   dg.at += dt;
   if (dg.anim === 'attack' && dg.at > 0.3) dg.anim = 'idle';
@@ -672,15 +785,50 @@ function dogTick(L, dt) {
   if (MD.dm) MD.dm.g.position.set(dg.x, W.groundY(isl, dg.x, dg.z), dg.z);
 }
 function respawnTick() {
-  const t = now();
+  const tm = now();
   RT.loaded.forEach(L => {
     const st = islS(L.isl.id);
-    L.nodes.forEach((m, i) => { if (!m.visible && !(st.n[i] > t)) m.visible = true; });
-    L.isl.mons.forEach((d, i) => { if (!(st.m[i] > t) && !L.mons.some(m => m.i === i) && !(S.land === L.isl.id && Math.hypot(d.x - RT.p.x, d.z - RT.p.z) < 12)) L.mons.push(spawnMon(L, d, i)); });
+    L.nodes.forEach((m, i) => { if (!m.visible && !(st.n[i] > tm)) m.visible = true; });
+    const far = d => !(S.land === L.isl.id && Math.hypot(d.x - RT.p.x, d.z - RT.p.z) < 12);
+    L.isl.mons.forEach((d, i) => { if (!(st.m[i] > tm) && !L.mons.some(m => m.i === i) && far(d)) L.mons.push(spawnMon(L, d, i)); });
+    if (L.isl.boss && !(S.bossT['L' + L.isl.id] > tm) && !L.mons.some(m => m.boss) && far(L.isl.boss)) L.mons.push(spawnMon(L, L.isl.boss, 'boss'));
   });
 }
+
+// ---------------- 技能 ----------------
+function nearestMon(range) {
+  const L = RT.loaded.get(S.land); if (!L) return null;
+  if (RT.p.act && RT.p.act.kind === 'mon' && L.mons.includes(RT.p.act.m) && Math.hypot(RT.p.act.m.x - RT.p.x, RT.p.act.m.z - RT.p.z) <= range + RT.p.act.m.r) return RT.p.act.m;
+  let best = null, bd = 1e9; L.mons.forEach(m => { const d = Math.hypot(m.x - RT.p.x, m.z - RT.p.z) - m.r; if (d <= range && d < bd) { bd = d; best = m; } });
+  return best;
+}
+function skill(k) {
+  if (S.land == null) { toast(t('技能要在島上用')); return; }
+  const lv = S.skills[k], Sk = D.SKILLS[k]; if (!lv || Sk.passive) return;
+  if (RT.sk[k] > 0) { hint(t('{n} 冷卻中（{s} 秒）', { n: t(Sk.n), s: Math.ceil(RT.sk[k]) })); return; }
+  const L = RT.loaded.get(S.land), P = RT.p, st = stats(), dmg = Math.round(st.atkFinal * Sk.mult[lv]);
+  if (k === 'spin') {
+    RT.sk.spin = Sk.cd; P.anim = 'attack'; P.at = 0;
+    R.spinFx(V(P.x, P.y, P.z), Sk.r);
+    let n = 0; L.mons.slice().forEach(m => { if (Math.hypot(m.x - P.x, m.z - P.z) <= Sk.r + m.r) { hurtMon(L, m, dmg, 'skill'); n++; } });
+    if (!n) R.float(t('揮空了'), V(P.x, 3, P.z), 'loot');
+  } else if (k === 'wave') {
+    const tg = nearestMon(Sk.range); if (!tg) { hint(t('射程內沒有敵人')); return; }
+    RT.sk.wave = Sk.cd; P.anim = 'attack'; P.at = 0; P.dx = tg.x - P.x; P.dz = tg.z - P.z;
+    R.waveFx(V(P.x, P.y + 1.3, P.z), V(tg.x, W.groundY(curIsl(), tg.x, tg.z) + 1.3, tg.z), () => { if (tg.hp > 0 && L.mons.includes(tg)) hurtMon(L, tg, dmg, 'skill'); });
+  }
+  G.UI && G.UI.refresh();
+}
+function learnSkill(k) {
+  const Sk = D.SKILLS[k], lv = S.skills[k] || 0; if (lv >= Sk.max) return;
+  if (S.lv < D.SKILL_LV[lv + 1]) { toast(t('要主角 Lv{n} 才能學', { n: D.SKILL_LV[lv + 1] }), 'bad'); return; }
+  const c = D.skillCost(lv + 1); if (!has(c)) { toast(t('材料不夠'), 'bad'); return; }
+  pay(c); S.skills[k] = lv + 1;
+  toast(t('🥋 學會了 {n} Lv{l}！', { n: t(Sk.n), l: lv + 1 }), 'good'); save();
+}
+
 // 人物／狗／貓的動畫格（sprite 面向右，往畫面左邊走就翻過來）
-function frameOf(anims, anim, t) { const A = anims[anim]; return A.loop ? Math.floor((t / A.dur) % 1 * A.n) : Math.min(A.n - 1, Math.floor(t / A.dur * A.n)); }
+function frameOf(anims, anim, tt) { const A = anims[anim]; return A.loop ? Math.floor((tt / A.dur) % 1 * A.n) : Math.min(A.n - 1, Math.floor(tt / A.dur * A.n)); }
 function animAll(dt) {
   const P = RT.p, dg = RT.dog;
   dg.happy = Math.max(0, dg.happy - dt);
@@ -692,8 +840,11 @@ function animAll(dt) {
   }
   if (MD.pm) MD.pm.setFrame(MD.pm.frames[P.anim][frameOf(G.RIG.ANIMS, P.anim, P.anim === 'attack' ? P.at : R.t)], R.facingLeft(P.dx, P.dz));
   if (MD.dm) MD.dm.setFrame(MD.dm.frames[dg.anim][frameOf(G.PETS.DOG_ANIMS, dg.anim, dg.anim === 'attack' ? dg.at : R.t)], R.facingLeft(dg.dx, dg.dz));
+  if (MD.hunter) MD.hunter.setFrame(MD.hunter.frames.idle[frameOf(G.RIG.ANIMS, 'idle', R.t)], RT.p.x < MD.hunter.g.position.x);
+  if (RT.villa && RT.villa.parent) RT.villa.userData.neon.forEach((m, i) => { m.material.color.setHSL(((R.t * 0.15 + i * 0.07) % 1), 1, 0.6); });
   if (MD.cm) MD.cm.setFrame(frameOf(G.PETS.CAT_ANIMS, 'idle', R.t), R.facingLeft(-Math.sin(S.boat.yaw), -Math.cos(S.boat.yaw)));
 }
+// 開場／外觀修改的鏡頭
 function creatorCam(dt) {
   const c = R.cam, tgt = new T.Vector3(), k = Math.min(1, dt * 4);
   R.shift = G.UI && G.UI.step ? (window.innerWidth >= 900 ? { x: 0.2, y: 0 } : { x: 0, y: 0.27 }) : null;
@@ -702,33 +853,33 @@ function creatorCam(dt) {
   o.g.getWorldPosition(tgt);
   c.tx += (tgt.x - c.tx) * k; c.tz += (tgt.z - c.tz) * k; c.ty += (tgt.y + (o === MD.dm ? -0.2 : 0.7) - c.ty) * k;
 }
-// 開場鏡頭：每換一步設定一次，之後玩家可以自由拖曳旋轉、縮放
 function creatorFocus(step) {
   const c = R.cam;
-  if (!step) Object.assign(c, { dist: 34, pitch: 0.42, yaw: 0.35 });
+  if (!step) { Object.assign(c, { dist: S.created ? 26 : 34, pitch: S.created ? 0.62 : 0.42, yaw: S.created ? c.yaw : 0.35 }); R.shift = null; }
   else Object.assign(c, step === 'dog' ? { dist: 5, pitch: 0.3, yaw: Math.PI + S.boat.yaw + 0.5 } : { dist: 6.5, pitch: 0.22, yaw: Math.PI + S.boat.yaw + 0.5 });
 }
 
 // ---------------- 建造（可以拖曳決定位置）----------------
-function placeStart(t) {
+function placeStart(tp) {
   if (S.land == null) return;
-  if (!has(D.BUILD[t].cost)) { toast('材料不夠', 'bad'); return; }
+  if (!has(D.BUILD[tp].cost)) { toast(t('材料不夠'), 'bad'); return; }
   placeCancel();
-  const B = D.BUILD[t], ghost = M.building(t), ring = new T.Mesh(new T.CylinderGeometry(B.r, B.r, 0.06, 24), new T.MeshBasicMaterial({ color: '#4caf50', transparent: true, opacity: 0.45, depthWrite: false }));
+  const B = D.BUILD[tp], ghost = M.building(tp), ring = new T.Mesh(new T.CylinderGeometry(B.r, B.r, 0.06, 24), new T.MeshBasicMaterial({ color: '#4caf50', transparent: true, opacity: 0.45, depthWrite: false }));
   ghost.add(ring); ring.position.y = 0.1; R.add(ghost);
   const arrows = M.selRing(); arrows.scale.set(B.r + 0.6, 1, B.r + 0.6); ghost.add(arrows);
-  RT.place = { t, ghost, ring, arrows, ok: false, x: 0, z: 0 };
+  RT.place = { t: tp, ghost, ring, arrows, ok: false, x: 0, z: 0 };
   const P = RT.p, f = Math.atan2(P.dx, P.dz); placeAt(P.x + Math.sin(f) * (B.r + 2.5), P.z + Math.cos(f) * (B.r + 2.5));
   R.dragTest = (cx, cy) => { const p = RT.place, q = p && R.pickGround(cx, cy); return !!(q && Math.hypot(q.x - p.x, q.z - p.z) < D.BUILD[p.t].r + 2.5); };
   R.dragMove = (cx, cy) => { const q = R.pickGround(cx, cy); if (q) placeAt(q.x, q.z); };
   G.UI.refresh();
 }
-function placeValid(t, x, z) {
-  const isl = curIsl(), B = D.BUILD[t], st = islS(S.land);
-  if (!W.inside(isl, x, z, t === 'dock' ? 0.86 : 0.74)) return '要蓋在島的草地上';
+function placeValid(tp, x, z) {
+  const isl = curIsl(), B = D.BUILD[tp], st = islS(S.land);
+  if (!W.inside(isl, x, z, tp === 'dock' ? 0.86 : 0.74)) return '要蓋在島的草地上';
   if (st.b.some(b => Math.hypot(b.x - x, b.z - z) < D.BUILD[b.t].r + B.r + 0.4)) return '跟其他建築太近';
   if (isl.nodes.some(n => Math.hypot(n.x - x, n.z - z) < B.r + 1.1)) return '有樹或石頭擋住';
   if (isl.ruin && Math.hypot(isl.ruin.x - x, isl.ruin.z - z) < B.r + 5) return '廢墟旁邊不能蓋';
+  if (isl.merchant && Math.hypot(isl.merchant.x - x, isl.merchant.z - z) < B.r + 4) return '商人擺攤的地方不能蓋';
   if (isl.diesel && !st.dsl && Math.hypot(isl.diesel.x - x, isl.diesel.z - z) < B.r + 2.5) return '柴油桶擋住了';
   if (Math.hypot(S.landAt.x - x, S.landAt.z - z) < B.r + 1.5) return '別擋住上岸的地方';
   return 'ok';
@@ -743,15 +894,17 @@ function placeAt(x, z) {
 }
 function placeOk() {
   const p = RT.place; if (!p) return;
-  if (p.ok !== 'ok') { toast(p.ok, 'bad'); return; }
-  const B = D.BUILD[p.t]; if (!has(B.cost)) { toast('材料不夠', 'bad'); return; }
+  if (p.ok !== 'ok') { toast(t(p.ok), 'bad'); return; }
+  const B = D.BUILD[p.t]; if (!has(B.cost)) { toast(t('材料不夠'), 'bad'); return; }
   pay(B.cost);
-  const st = islS(S.land), t = now(), b = { t: p.t, x: p.x, z: p.z, rot: 0, at: t };
-  if (p.t === 'coop' || p.t === 'pond') Object.assign(b, { n: 2, bt: t });
+  const st = islS(S.land), tm = now(), b = { t: p.t, x: p.x, z: p.z, rot: 0, at: tm };
+  if (p.t === 'coop' || p.t === 'pond') Object.assign(b, { n: 2, bt: tm });
+  if (p.t === 'radar') b.lv = 1;
   st.b.push(b); S.stats.built[p.t] = (S.stats.built[p.t] || 0) + 1;
   addBld(RT.loaded.get(S.land), b, st.b.length - 1);
   R.burst(V(p.x, 1, p.z), '#c89a5e', 10, 5);
-  toast(`${B.i} 蓋好了 ${B.n}！`, 'good');
+  toast(t('{i} 蓋好了 {n}！', { i: B.i, n: t(B.n) }), 'good');
+  gainXP(D.XP.build);
   placeCancel(); save();
 }
 function placeCancel() { const p = RT.place; if (!p) return; R.remove(p.ghost); RT.place = null; R.dragTest = null; R.dragMove = null; G.UI && G.UI.placeUI(null); G.UI && G.UI.refresh(); }
@@ -760,40 +913,95 @@ function placeCancel() { const p = RT.place; if (!p) return; R.remove(p.ghost); 
 const bldOf = bi => islS(S.land).b[bi];
 const B_ACT = {
   collect(bi) { const b = bldOf(bi), n = filterCount(b); if (n <= 0) return; give({ water: n }); b.at = n >= D.FILTER.cap ? now() : b.at + n * D.FILTER.period * (raining() ? 0.5 : 1); },
-  plant(bi, crop) { const b = bldOf(bi), C = D.CROPS[crop]; if (b.crop || !(S.inv[C.seed] > 0)) return; S.inv[C.seed]--; b.crop = crop; b.pt = now(); S.stats.planted++; toast(`🌱 種下了${C.n}`, 'good'); },
+  plant(bi, crop) { const b = bldOf(bi), C = D.CROPS[crop]; if (b.crop || !(S.inv[C.seed] > 0)) return; S.inv[C.seed]--; b.crop = crop; b.pt = now(); S.stats.planted++; toast(t('🌱 種下了{n}', { n: t(C.n) }), 'good'); },
   harvest(bi) { const b = bldOf(bi); if (cropStage(b) < 1) return; const C = D.CROPS[b.crop]; give({ [b.crop]: ri(...C.yield), [C.seed]: ri(...C.back) }); b.crop = null; addMood(3); },
   eggs(bi) { const b = bldOf(bi), n = animals(b); if (n <= 0) return; give({ [D.BUILD[b.t].egg]: n }); b.at = now(); },
   kill(bi) { const b = bldOf(bi); if (b.n <= 0) return; b.n--; give({ meat: 2 }); },
-  addPet(bi) { const b = bldOf(bi); if (b.n >= D.ANIMAL.max || !has(D.ANIMAL.addCost)) return; pay(D.ANIMAL.addCost); b.n++; if (b.n === 2) b.bt = now(); toast(`${D.BUILD[b.t].i} 多了一隻`, 'good'); },
+  addPet(bi) { const b = bldOf(bi); if (b.n >= D.ANIMAL.max || !has(D.ANIMAL.addCost)) return; pay(D.ANIMAL.addCost); b.n++; if (b.n === 2) b.bt = now(); toast(t('{i} 多了一隻', { i: D.BUILD[b.t].i }), 'good'); },
   rest() {
     S.hp = maxHp(); addMood(20);
-    if (isNight()) { const h = hour(), add = h >= 19.5 ? (24 - h + 6) * 60 : (6 - h) * 60; S.time += add; S.sup = Math.max(5, S.sup - 10); toast('😴 一覺睡到天亮，生命回滿、心情變好了', 'good'); }
-    else toast('😌 休息了一下，生命回滿、心情變好了', 'good');
+    if (isNight()) { const h = hour(), add = h >= 19.5 ? (24 - h + 6) * 60 : (6 - h) * 60; S.time += add; S.sup = Math.max(5, S.sup - 10); toast(t('😴 一覺睡到天亮，生命回滿、心情變好了'), 'good'); }
+    else toast(t('😌 休息了一下，生命回滿、心情變好了'), 'good');
   },
-  fix() { S.ship.hp = boatMax(); toast('🔧 船修好了', 'good'); },
+  fix() { S.ship.hp = boatMax(); toast(t('🔧 船修好了'), 'good'); },
+  radarUp(bi) { const b = bldOf(bi), lv = b.lv || 1; if (lv >= D.RADAR.max) return; const c = D.RADAR.cost(lv + 1); if (!has(c)) { toast(t('材料不夠'), 'bad'); return; } pay(c); b.lv = lv + 1; toast(t('📡 雷達站升到 Lv{n}：偵測到第 {n} 圈', { n: b.lv }), 'good'); },
+  learn(bi, k) { learnSkill(k); },
+  convert(bi, i) { const c = D.CONVERT[+i]; if (!has(c.from)) { toast(t('材料不夠'), 'bad'); return; } pay(c.from); give(c.to); },
+  buy(bi, id, n) { trade(id, +n || 1); },
+  sell(bi, id, n) { trade(id, -(+n || 1)); },
 };
 
-// ---------------- 裝備、打造 ----------------
-function craftEquip(id) {
+// ---------------- 交易所：股票期貨（每天早上 9 點開盤）----------------
+function marketInit() {
+  if (S.mkt) return;
+  S.mkt = { day: -1, px: {}, hist: {}, hold: {} };
+  D.STOCKS.forEach(s => { S.mkt.px[s.id] = s.p; S.mkt.hist[s.id] = [s.p]; });
+}
+function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function marketTick() {
+  marketInit();
+  const dd = day(), open = hour() >= D.MARKET_OPEN ? dd : dd - 1;
+  if (S.mkt.day >= open) return;
+  const steps = Math.min(10, S.mkt.day < 0 ? 1 : open - S.mkt.day);
+  for (let k = 0; k < steps; k++) D.STOCKS.forEach(s => {
+    const p = S.mkt.px[s.id] * Math.exp(s.drift - s.vol * s.vol / 2 + s.vol * gauss());
+    S.mkt.px[s.id] = Math.max(1, Math.round(p * 10) / 10);
+    const h = S.mkt.hist[s.id]; h.push(S.mkt.px[s.id]); while (h.length > 14) h.shift();
+  });
+  if (S.mkt.day >= 0) toast(t('📈 那斯達克開盤了！今天的價格出來了'));
+  S.mkt.day = open;
+}
+function trade(id, n) {
+  marketInit();
+  const px = S.mkt.px[id], hd = S.mkt.hold[id] = S.mkt.hold[id] || { n: 0, cost: 0 };
+  if (n > 0) {
+    const c = Math.ceil(px * n); if ((S.inv.gold || 0) < c) { toast(t('金幣不夠'), 'bad'); return; }
+    S.inv.gold -= c; hd.cost += c; hd.n += n; toast(t('買進 {id} ×{n}（-{c} 金幣）', { id, n, c }));
+  } else {
+    n = Math.min(-n, hd.n); if (!n) return;
+    const g = Math.floor(px * n), avg = hd.cost / hd.n, pl = Math.round(g - avg * n);
+    hd.cost -= avg * n; hd.n -= n; S.inv.gold = (S.inv.gold || 0) + g;
+    toast(t('賣出 {id} ×{n}（+{g} 金幣，{p}）', { id, n, g, p: pl >= 0 ? t('賺 {x}', { x: pl }) : t('賠 {x}', { x: -pl }) }), pl >= 0 ? 'good' : 'bad');
+    if (pl > 0) addMood(Math.min(D.MOOD_GAIN.profitMax, Math.ceil(pl / 10)));
+  }
+  save();
+}
+
+// ---------------- 神秘商人 ----------------
+function shopStock() {
+  const dd = day();
+  if (!S.shop || S.shop.day !== dd) {
+    const pool = Object.keys(D.EQUIP).filter(id => D.EQUIP[id].gold), R2 = G.rng(dd * 7919 + 13), items = [];
+    while (items.length < Math.min(D.MERCHANT_N, pool.length)) { const id = pool[Math.floor(R2() * pool.length)]; if (!items.includes(id)) items.push(id); }
+    S.shop = { day: dd, items };
+  }
+  return S.shop.items;
+}
+function shopBuy(id) {
   const e = D.EQUIP[id]; if (!e || S.own[id]) return;
-  if (S.land != null) { toast('回到船上才能打造'); return; }
-  if (!has(e.cost)) { toast('材料不夠', 'bad'); return; }
-  pay(e.cost); S.own[id] = 1; toast(`✨ 做好了 ${e.n}！`, 'good');
+  if ((S.inv.gold || 0) < e.gold) { toast(t('金幣不夠'), 'bad'); return; }
+  S.inv.gold -= e.gold; S.own[id] = 1; addMood(D.MOOD_GAIN.buy); toast(t('🪙 買到了 {n}！', { n: t(e.n) }), 'good'); save();
+}
+
+// ---------------- 裝備、打造（隨時都能做）----------------
+function craftEquip(id) {
+  const e = D.EQUIP[id]; if (!e || S.own[id] || !e.cost) return;
+  if (!has(e.cost)) { toast(t('材料不夠'), 'bad'); return; }
+  pay(e.cost); S.own[id] = 1; toast(t('✨ 做好了 {n}！', { n: t(e.n) }), 'good'); addMood(D.MOOD_GAIN.craft);
   equip(e.slot, id); save();
 }
 function craftExtra(id) {
   const c = D.CRAFT_EXTRA.find(x => x.id === id); if (!c) return;
-  if (S.land != null) { toast('回到船上才能打造'); return; }
   if (c.rod && S.rod) return;
-  if (!has(c.cost)) { toast('材料不夠', 'bad'); return; }
+  if (!has(c.cost)) { toast(t('材料不夠'), 'bad'); return; }
   pay(c.cost);
-  if (c.rod) { S.rod = true; toast('🎣 換上好釣竿了！', 'good'); } else give(c.give);
+  if (c.rod) { S.rod = true; toast(t('🎣 換上好釣竿了！'), 'good'); } else give(c.give);
+  addMood(D.MOOD_GAIN.craft);
   save();
 }
 function craftDiesel() {
-  if (S.land != null) { toast('回到船上才能打造'); return; }
-  const c = D.DIESEL_COST(S.ring); if (!has(c)) { toast('材料不夠', 'bad'); return; }
-  pay(c); give({ diesel: 1 }); save();
+  const c = D.DIESEL_COST(S.ring); if (!has(c)) { toast(t('材料不夠'), 'bad'); return; }
+  pay(c); give({ diesel: 1 }); addMood(D.MOOD_GAIN.craft); save();
 }
 function equip(slot, id) {
   if (id && !S.own[id]) return;
@@ -802,14 +1010,13 @@ function equip(slot, id) {
   S.hp = Math.min(S.hp, maxHp());
   rebuildPerson();
 }
-// 船隻部件：升級要在船塢；外觀隨時換
 function shipUp(slot) {
   const P = D.SHIP[slot], lv = S.ship.lv[slot]; if (lv >= P.max) return;
-  if (!atDock()) { toast('要在有「⚓ 船塢」的島靠岸才能升級', 'bad'); return; }
-  const c = D.shipCost(slot, lv + 1); if (!has(c)) { toast('材料不夠', 'bad'); return; }
+  if (!atDock()) { toast(t('要在有「⚓ 船塢」的島靠岸才能升級'), 'bad'); return; }
+  const c = D.shipCost(slot, lv + 1); if (!has(c)) { toast(t('材料不夠'), 'bad'); return; }
   const before = boatMax();
   pay(c); S.ship.lv[slot]++; S.ship.hp += boatMax() - before;
-  rebuildBoat(); toast(`⚓ ${P.n} 升到 Lv${lv + 1}！`, 'good'); save();
+  rebuildBoat(); toast(t('⚓ {n} 升到 Lv{l}！', { n: t(P.n), l: lv + 1 }), 'good'); save();
 }
 function shipLook(slot, i) { S.ship.look[slot] = i; rebuildBoat(); save(); }
 function eat(id) {
@@ -825,23 +1032,28 @@ function eat(id) {
 }
 function eatBest() {
   const list = Object.keys(S.inv).filter(k => S.inv[k] > 0 && D.ITEMS[k] && D.ITEMS[k].sup && k !== 'goldfish').sort((a, b) => D.ITEMS[a].sup - D.ITEMS[b].sup);
-  if (!list.length) { toast('沒有吃的喝的了！去釣魚、種田、蓋過濾器吧', 'bad'); return; }
+  if (!list.length) { toast(t('沒有吃的喝的了！去釣魚、種田、蓋過濾器吧'), 'bad'); return; }
   const room = 100 - S.sup, pick = list.filter(k => D.ITEMS[k].sup <= room + 5).pop() || list[0];
   eat(pick);
 }
 
 // ---------------- 旗子、傳送、廢墟 ----------------
-function plantFlag() {
+function plantFlag(auto) {
   if (S.land == null) return;
   const st = islS(S.land); if (st.flag) return;
-  const isl = curIsl(), c = W.clampIn(isl, RT.p.x, RT.p.z, 0.7);
+  const isl = curIsl(), c = W.clampIn(isl, RT.p.x + (isl.x - RT.p.x) * 0.15, RT.p.z + (isl.z - RT.p.z) * 0.15, 0.7);
   st.flag = true; st.flagAt = { x: c.x, z: c.z };
   addFlag(RT.loaded.get(S.land));
-  toast('🚩 插好旗子了！以後可以從地圖傳送回來', 'good'); save();
-  G.UI.refresh();
+  toast(auto ? t('🚩 自動插上旗子！以後可以從地圖傳送回來') : t('🚩 插好旗子了！'), 'good');
+  G.UI && G.UI.refresh();
+}
+function flagAll() {
+  W.islands.forEach(isl => { const st = islS(isl.id); if (!st.flag) st.flag = true; if (!S.seen.includes(isl.id)) S.seen.push(isl.id); });
+  RT.loaded.forEach(L => { if (!L.flag) addFlag(L); });
+  save();
 }
 function placeBoatAt(isl) {
-  const toward = Math.hypot(isl.x, isl.z) < 1 ? { x: isl.x, z: isl.z + 1000 } : { x: isl.x * 0.9, z: isl.z * 0.9 };   // 停在靠起點那一側（不會停到圈外）
+  const toward = Math.hypot(isl.x, isl.z) < 1 ? { x: isl.x, z: isl.z + 1000 } : { x: isl.x * 0.9, z: isl.z * 0.9 };
   const p = W.shoreToward(isl, toward.x, toward.z, 7);
   S.boat.x = p.x; S.boat.z = p.z; S.boat.yaw = Math.atan2(-(isl.x - p.x), -(isl.z - p.z));
   RT.boat.dest = null; RT.boat.spd = 0;
@@ -857,7 +1069,7 @@ function teleport(id) {
 function investigate() {
   const isl = curIsl(); if (!isl || !isl.ruin) return;
   const st = islS(S.land), k = isl.ruin.lore, first = !st.lore;
-  if (first) { st.lore = true; if (!S.lore.includes(k)) S.lore.push(k); const L = RT.loaded.get(S.land); if (L.marker) L.marker.visible = false; addMood(20); }
+  if (first) { st.lore = true; if (!S.lore.includes(k)) S.lore.push(k); const L = RT.loaded.get(S.land); if (L.marker) L.marker.visible = false; addMood(20); gainXP(D.XP.lore); }
   G.UI.lore(k, first);
   if (first) { give(D.LORE[k].give, V(isl.ruin.x, 4, isl.ruin.z)); save(); }
 }
@@ -870,14 +1082,15 @@ function dieselLeft(ring) {
 // ---------------- 教學 ----------------
 function tutCheck() {
   const tt = D.TUT[S.tut]; if (!tt || S.tut >= D.TUT.length - 1) return;
-  if (tt.done(S, RT)) { S.tut++; give(tt.give); toast('🐱 船長：做得好，喵！', 'good'); G.UI.quest(); save(); }
+  if (tt.done(S, RT)) { S.tut++; give(tt.give); toast(t('🐱 船長：做得好，喵！'), 'good'); G.UI.quest(true); save(); }
 }
 
 // ---------------- 對外 ----------------
 G.game = {
-  get S() { return S; }, newSave, save, has, pay, give, maxHp, boatMax, stats, shipStats, hour, isNight, canLand, land, board, tap, sailTo, fishStart, stopFish, reel,
+  get S() { return S; }, newSave, save, has, pay, give, maxHp, boatMax, stats, shipStats, hour, day, isNight, canLand, land, board, tap, sailTo, fishStart, stopFish, reel,
   placeStart, placeOk, placeCancel, B_ACT, filterCount, cropStage, animals, craftEquip, craftExtra, craftDiesel, equip, shipUp, shipLook, atDock, eat, eatBest, pet, plantFlag, teleport, nearRuin, investigate,
-  useDiesel, dieselLeft, rigLook, rebuildPerson, rebuildDog, rebuildBoat, islS, curIsl, stream, now, creatorFocus, addMood,
+  useDiesel, dieselLeft, rigLook, rebuildPerson, rebuildDog, rebuildBoat, islS, curIsl, stream, now, creatorFocus, addMood, gainXP, skill, learnSkill, radarLv, setFlagStyle,
+  marketInit, shopStock, shopBuy, gainEquip, flagAll,
   setNoSave(v) { noSave = v; },
   reset() { noSave = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); },
   importSave(v) { noSave = true; try { localStorage.setItem(SAVE_KEY, JSON.stringify(v)); } catch (e) { noSave = false; return false; } location.reload(); return true; },
@@ -886,14 +1099,17 @@ G.game = {
     S = load();
     R.init(document.getElementById('view'));
     R.onTap = (x, y) => tap(R.pick(x, y));
+    M.flagTexture(S.flagSt);
     MD.t101 = M.t101(); MD.t101.position.set(W.T101.x, 0, W.T101.z); R.add(MD.t101);
+    W.landmarks.forEach(l => { const m = M.landmark(l.id); m.position.x = l.x; m.position.z = l.z; m.rotation.y = l.rot; R.add(m); });
     rebuildBoat(); rebuildPerson(); rebuildDog();
     if (S.land != null) { const isl = W.islands[S.land]; RT.p.x = S.px; RT.p.z = S.pz; RT.dog.x = S.px + 1; RT.dog.z = S.pz + 1; if (!S.landAt) S.landAt = { x: S.px, z: S.pz }; seatAll(); R.cam.tx = isl.x; R.cam.tz = isl.z; }
     else { R.cam.tx = S.boat.x; R.cam.tz = S.boat.z; }
     stream(true);
     if (S.land != null && !RT.loaded.has(S.land)) loadIsl(W.islands[S.land]);
+    marketInit();
     let last = performance.now();
-    const loop = t => { const dt = Math.max(0, Math.min(0.1, (t - last) / 1000)); last = Math.max(last, t); try { tick(dt); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
+    const loop = tt => { const dt = Math.max(0, Math.min(0.1, (tt - last) / 1000)); last = Math.max(last, tt); try { tick(dt); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
     window.addEventListener('beforeunload', save);
     document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });

@@ -21,6 +21,7 @@ D.ITEMS = {
   wood: { n: '木頭', i: '🪵', d: '樹、草叢、漂流木都能拿到。蓋房子、做船都要用。' },
   stone: { n: '石頭', i: '🪨', d: '敲石頭、打珊瑚怪拿到。蓋地基、做石器。' },
   metal: { n: '金屬', i: '🔩', d: '廢鐵堆、沉船殘骸、怪物身上的零件。做武器、改船、做柴油。' },
+  gold: { n: '金幣', i: '🪙', d: '在交易所炒股、賣材料賺來的。可以跟神秘商人買高級裝備。' },
   diesel: { n: '船柴油', i: '🛢️', d: '船開到這一圈的邊界就會沒油，加一桶才能往下一圈前進。' },
   water: { n: '淡水', i: '💧', sup: 20, d: '乾淨的水。淡水過濾器會一直產。' },
   can: { n: '罐頭', i: '🥫', sup: 30, d: '末日前的罐頭，還能吃。' },
@@ -40,6 +41,7 @@ D.ITEMS = {
   seed_potato: { n: '馬鈴薯種子', i: '🌰' }, seed_corn: { n: '玉米種子', i: '🌰' }, seed_tomato: { n: '番茄種子', i: '🌰' },
 };
 D.MATS = ['wood', 'stone', 'metal'];
+D.MAT_N = { wood: '木頭', stone: '石頭', metal: '金屬' };
 
 // ---------------- 作物 ----------------
 D.CROPS = {
@@ -76,12 +78,27 @@ D.EQUIP = {
   shellneck: { slot: 'acc', n: '貝殼項鍊', i: '🐚', moodRes: 25, look: { color: '#f2d0b0' }, cost: { stone: 20 } },
   compass: { slot: 'acc', n: '指南針墜子', i: '🧭', spd: 12, look: { color: '#e0a030' }, cost: { metal: 30, wood: 10 } },
   amulet: { slot: 'acc', n: '平安符', i: '🧧', hp: 40, look: { color: '#c0392b' }, cost: { wood: 20, stone: 20, metal: 20 } },
+  // 第 3 輪：五把新武器（可以打造，也會從 BOSS 身上掉、神秘商人也有賣）
+  venomblades: { slot: 'weapon', n: '毒狗龍雙刀', i: '🐍', atk: 52, look: { type: 'dualsword', color: '#7ad04a' }, cost: { metal: 220, wood: 80 }, gold: 300, d: '雙手各一把，刀刃泛著毒綠色。' },
+  chainsword: { slot: 'weapon', n: '帝國鏈鋸劍', i: '⛓️', atk: 70, look: { type: 'chainsword', color: '#c0392b' }, cost: { metal: 320, stone: 120 }, gold: 480, d: '刀刃是一圈轉動的鋸齒，發動時轟轟作響。' },
+  moonlight: { slot: 'weapon', n: '月光大劍', i: '🌙', atk: 85, look: { type: 'moonsword', color: '#7fd8ff' }, cost: { metal: 420, stone: 200 }, gold: 650, d: '劍身透著淡藍月光，夜晚特別亮。' },
+  dantesword: { slot: 'weapon', n: '惡魔獵人但丁劍', i: '💀', atk: 100, look: { type: 'demonsword', color: '#c8ccd2' }, cost: { metal: 520, stone: 220, wood: 120 }, gold: 820, d: '巨大的闊劍，護手上有一顆骷髏。' },
+  tachi: { slot: 'weapon', n: '2B的武士大太刀', i: '⚔️', atk: 115, look: { type: 'tachi', color: '#e8edf2' }, cost: { metal: 650, stone: 260 }, gold: 1000, d: '細長的白柄大太刀，揮起來安靜又俐落。' },
+  // BOSS 掉落／神秘商人專賣
+  wolfcoat: { slot: 'body', n: '狼人毛皮大衣', i: '🐺', def: 14, hp: 70, spd: 6, look: { v: 0, color: '#6b5a4a' }, gold: 260, boss: true },
+  bonearmor: { slot: 'body', n: '死靈骨甲', i: '🦴', def: 30, hp: 150, look: { v: 2, color: '#4a4458' }, gold: 700, boss: true },
+  whalecoat: { slot: 'body', n: '白鯨皮衣', i: '🐋', def: 20, hp: 100, spd: 10, look: { v: 1, color: '#dfe6ee' }, gold: 520, boss: true },
+  hydraboots: { slot: 'feet', n: '海蛇鱗靴', i: '🐉', def: 10, spd: 16, look: { v: 1, color: '#2e7d4f' }, gold: 420, boss: true },
+  cycloeye: { slot: 'acc', n: '獨眼巨人之眼', i: '👁️', atk: 12, hp: 40, look: { color: '#40e0d0' }, gold: 380, boss: true },
+  pearl: { slot: 'acc', n: '鸚鵡螺珍珠', i: '⚪', moodRes: 40, pet: 40, look: { color: '#f4f0ff' }, gold: 450, boss: true },
+  kingring: { slot: 'acc', n: '海盜王戒指', i: '💍', atk: 20, def: 10, hp: 60, look: { color: '#f2c14e' }, gold: 900, boss: true },
   dogtag: { slot: 'acc', n: '狗牌', i: '🏷️', pet: 60, look: { color: '#c8ccd2' }, cost: { metal: 25 }, d: '刻著狗狗的名字。摸狗的情緒加成 +60%。' },
 };
 // 頭飾也是裝備：開場可以免費選一個，其他的在船上做
 D.HEADWEAR.forEach(k => {
+  const gold = 150;
   const st = { knight: { def: 5 }, dino: { atk: 4 }, halo: { hp: 25 }, horns: { atk: 3 }, shades: { moodRes: 15 }, cat: { pet: 25 }, fox: { spd: 6 }, bunny: { spd: 8 }, ox: { def: 3 }, ram: { def: 3 }, cone: { moodRes: 20 } }[k] || {};
-  D.EQUIP['hw_' + k] = Object.assign({ slot: 'head', n: D.HW_NAME[k], i: '🎩', hw: k, cost: { wood: 15, stone: 10, metal: 10 } }, st);
+  D.EQUIP['hw_' + k] = Object.assign({ slot: 'head', n: D.HW_NAME[k], i: '🎩', hw: k, cost: { wood: 15, stone: 10, metal: 10 }, gold }, st);
 });
 D.START_GEAR = { weapon: 'cutter', body: 'tee', feet: 'slippers' };
 
@@ -232,14 +249,14 @@ D.TUT = [
   { t: '左上的「🍱 水／食物」不要讓它歸零。\n點它就會自動吃東西或喝水。', goal: '吃或喝一次', done: S => S.stats.ate >= 1, give: { water: 3 } },
   { t: '還有「💗 情緒價值」也很重要。\n心情不好會打不動、走不快——最好的方法就是摸摸狗狗！\n按「🐕 摸狗」或點左上的💗。', goal: '摸摸狗狗', done: S => S.stats.pets >= 1, give: { snack: 2 } },
   { t: '看到旁邊的小島了嗎？把船開到岸邊，按「🏝 上岸」。', goal: '登上一座島', done: S => S.stats.landed >= 1, give: { wood: 20 } },
-  { t: '先插一支旗子（免費）。\n插過旗的島，以後可以從「🗺 地圖」隨時傳送回來。', goal: '在島上插旗', done: S => Object.values(S.isl).some(i => i.flag), give: { stone: 15 } },
+  { t: '一上岸就會自動插上你的旗子！\n插過旗的島，可以從「🗺 地圖」選好再傳送回來。旗子樣式可以點左上角的名字修改。', goal: '在島上插旗', done: S => Object.values(S.isl).some(i => i.flag), give: { stone: 15 } },
   { t: '點樹、石頭、廢鐵堆就會去採集，\n材料只有三種：🪵木頭、🪨石頭、🔩金屬。', goal: '蒐集 20 個木頭', done: S => S.stats.wood >= 20, give: { metal: 10 } },
   { t: '按「🏗 建造」蓋一台淡水過濾器。\n選好建築後，可以直接拖曳它決定位置。', goal: '蓋淡水過濾器', done: S => S.stats.built.filter, give: { wood: 15 } },
   { t: '再蓋一塊田，點田地種下馬鈴薯。\n作物會自己長，晚點回來收。', goal: '種下作物', done: S => S.stats.planted >= 1, give: { seed_tomato: 2 } },
   { t: '美工刀太弱了。回船上打開「🎒 選單 → 打造」，\n做一把石矛（或更好的武器）然後裝備起來。', goal: '裝備比美工刀更強的武器', done: S => S.gear.weapon && S.gear.weapon !== 'cutter', give: { bandage: 3 } },
   { t: '上岸點怪物就會攻擊，你的狗狗也會幫忙咬！', goal: '打倒 1 隻怪物', done: S => S.stats.kills >= 1, give: { metal: 15 } },
   { t: '船上的油只夠開到這一圈的邊界。\n在這一圈的島上找「🛢 柴油桶」，或用材料在工作台做「船柴油」，\n加了油就能往下一圈前進。', goal: '開到第 2 圈', done: S => S.ring >= 2, give: { metal: 30 } },
-  { t: '做得好！馬爾地夫在最外圈的北方。\n路上的廢墟藏著這個世界的故事；海怪出沒就在船塢改造「火砲、魚叉、飛彈」。\n記得常常摸摸狗狗，出發吧，喵！', goal: '航向馬爾地夫', done: () => false },
+  { t: '做得好！馬爾地夫在最外圈的北方。\n路上的廢墟藏著這個世界的故事；海怪出沒就改造「火砲、魚叉、飛彈」，每一圈都有 BOSS。\n記得常常摸摸狗狗，出發吧，喵！', goal: '航向馬爾地夫', done: () => false },
 ];
 
 D.WEATHER = {
@@ -248,4 +265,132 @@ D.WEATHER = {
   rain: { n: '雨天', i: '🌧️', w: 22 },
   snow: { n: '下雪', i: '❄️', w: 8 },
 };
+})();
+
+// ======================= 第 3 輪新增 =======================
+(function () {
+const D = G.D;
+// ---------------- 主角等級 ----------------
+D.LV = { need: lv => Math.round(40 * Math.pow(lv, 1.5)), hp: 8, atk: 1, max: 60 };
+D.XP = { gather: 1, kill: 6, sea: 12, boss: 180, seaBoss: 240, lore: 60, diesel: 40, build: 12, fish: 2 };
+
+// ---------------- 技能（木頭人修煉場學）----------------
+D.SKILLS = {
+  dodge: { n: '閃身步', i: '💨', passive: true, max: 4, val: [0, 5, 10, 15, 20], d: '被動：被攻擊時有機率閃開（{v}%）' },
+  spin: { n: '順劈斬', i: '🌀', max: 4, mult: [0, 1.5, 2, 2.5, 3], cd: 10, r: 4.5, d: '主動：轉一圈飛斬，攻擊周圍所有敵人（{v}% 傷害）・冷卻 10 秒' },
+  wave: { n: '褪色者劍氣', i: '🌙', max: 4, mult: [0, 1.2, 1.6, 2.0, 2.5], cd: 10, range: 16, d: '主動：斬出遠程劍氣打單一敵人（{v}% 傷害、射程 16）・冷卻 10 秒' },
+};
+D.SKILL_LV = [0, 2, 5, 9, 14];   // 學到第 n 級需要的主角等級
+D.skillCost = lv => ({ wood: 60 * lv, stone: 40 * lv, metal: 50 * lv });
+
+// ---------------- 新怪物＋BOSS ----------------
+Object.assign(D.MON, {
+  clamspider: { n: '蚌殼蜘蛛怪', hp: 55, dmg: 6, cd: 1.3, spd: 3.2, r: 1.0, aggro: 9, drops: { stone: [4, 8], metal: [1, 3] } },
+  runbird: { n: '陸行鳥', hp: 60, dmg: 7, cd: 1.0, spd: 6, r: 0.9, aggro: 12, drops: { meat: [1, 2], wood: [3, 6] } },
+  starfish: { n: '變態海星', hp: 45, dmg: 5, cd: 1.2, spd: 2.2, r: 0.9, aggro: 8, drops: { stone: [3, 6] } },
+  octo: { n: '憂鬱章魚哥', hp: 90, dmg: 9, cd: 1.6, spd: 2.4, r: 1.0, aggro: 8, drops: { squid: [1, 2], metal: [2, 4] } },
+  skelpirate: { n: '骷髏海盜', hp: 110, dmg: 12, cd: 1.3, spd: 3.2, r: 0.8, aggro: 11, drops: { metal: [4, 8], gold: [1, 4] } },
+  mutant: { n: '異變人類', hp: 150, dmg: 15, cd: 1.4, spd: 3.4, r: 0.9, aggro: 11, drops: { metal: [4, 9], can: [0, 1] } },
+  // 陸地 BOSS（每圈一座 BOSS 島，越外圈越多）
+  werewolf: { n: '狼人', boss: true, hp: 700, dmg: 16, cd: 1.1, spd: 4.6, r: 1.7, aggro: 14, scale: 1.9, drops: { wood: [60, 90], metal: [30, 50], gold: [20, 40] }, loot: ['wolfcoat', 'venomblades', 'hw_fox'] },
+  cyclops: { n: '獨眼巨人', boss: true, hp: 1800, dmg: 30, cd: 2.0, spd: 2.6, r: 2.6, aggro: 14, scale: 2.2, drops: { stone: [120, 180], metal: [60, 90], gold: [40, 70] }, loot: ['cycloeye', 'chainsword', 'hw_ox'] },
+  deathknight: { n: '死靈騎士', boss: true, hp: 3400, dmg: 45, cd: 1.5, spd: 3.4, r: 1.9, aggro: 15, scale: 2.0, drops: { metal: [150, 220], gold: [70, 110] }, loot: ['bonearmor', 'moonlight', 'hw_knight'] },
+  lavagolem: { n: '熔岩巨像', boss: true, hp: 5600, dmg: 60, cd: 2.2, spd: 2.2, r: 2.8, aggro: 14, scale: 2.4, drops: { stone: [300, 420], metal: [200, 280], gold: [100, 160] }, loot: ['dantesword', 'hw_horns', 'kingring'] },
+  pirateking: { n: '深淵海盜王', boss: true, hp: 9000, dmg: 80, cd: 1.4, spd: 3.6, r: 2.0, aggro: 16, scale: 2.2, drops: { metal: [400, 600], gold: [180, 260] }, loot: ['tachi', 'kingring', 'hw_halo'] },
+});
+D.MON_POOL = {
+  1: [['crab', 3], ['gull', 1], ['starfish', 2], ['clamspider', 1]],
+  2: [['crab', 1], ['boar', 2], ['gull', 1.5], ['runbird', 2], ['clamspider', 2], ['starfish', 1]],
+  3: [['boar', 1], ['runbird', 1.5], ['octo', 2], ['skelpirate', 2], ['golem', 1]],
+  4: [['golem', 2], ['skelpirate', 2], ['octo', 1], ['mutant', 2]],
+  5: [['golem', 2], ['mutant', 3], ['skelpirate', 2]],
+};
+D.BOSS_LAND = { 1: ['werewolf'], 2: ['cyclops'], 3: ['deathknight'], 4: ['lavagolem', 'deathknight'], 5: ['pirateking', 'lavagolem', 'cyclops'] };
+Object.assign(D.SEA, {
+  whitewhale: { n: '白鯨', boss: true, hp: 2600, dmg: 26, cd: 2.4, spd: 7, r: 4.5, drops: { metal: [120, 180], bigfish: [3, 5], gold: [50, 80] }, loot: ['whalecoat', 'pearl'] },
+  nautilus: { n: '巨大鸚鵡螺', boss: true, hp: 4600, dmg: 38, cd: 2.4, spd: 5, r: 4.5, drops: { metal: [200, 300], stone: [100, 160], gold: [80, 120] }, loot: ['pearl', 'moonlight'] },
+  hydra: { n: '九頭海蛇', boss: true, hp: 8200, dmg: 55, cd: 2.0, spd: 7, r: 5.5, drops: { metal: [350, 500], gold: [140, 220], diesel: [1, 1] }, loot: ['hydraboots', 'dantesword', 'tachi'] },
+});
+D.BOSS_SEA = { 2: ['whitewhale'], 3: ['nautilus'], 4: ['hydra', 'whitewhale'], 5: ['hydra', 'nautilus', 'hydra'] };
+D.BOSS_RESPAWN = 900000;   // 15 分鐘
+D.SEA_CAP = ring => 1 + ring;   // 越外圈海怪越多
+
+// ---------------- 摸狗連打 ----------------
+D.PET_SPAM = { taps: 15, mood: 35, cd: 36, say: '好啦～給你摸摸啦 ♥' };
+
+// ---------------- 釣魚：也能釣到裝備、頭飾、材料 ----------------
+D.FISH.basic.push(['mat', 8], ['equip', 1.2], ['hw', 0.8]);
+D.FISH.good.push(['mat', 9], ['equip', 2], ['hw', 1.4]);
+
+// ---------------- 新建築 ----------------
+Object.assign(D.BUILD, {
+  radar: { n: '雷達站', i: '📡', r: 1.6, cost: { wood: 40, stone: 30, metal: 40 }, d: '偵測特殊地點（廢墟、柴油、BOSS、神秘商人）並標在地圖上；每升一級多偵測一圈' },
+  dojo: { n: '木頭人修煉場', i: '🥋', r: 2.4, cost: { wood: 60, stone: 25 }, d: '學技能：閃身步、順劈斬、褪色者劍氣' },
+  exchange: { n: '那斯達克期貨交易所', i: '📈', r: 2.6, cost: { wood: 50, stone: 50, metal: 50 }, d: '轉換材料、買賣股票期貨賺金幣（每天早上 9 點開盤）' },
+});
+D.BUILD_ORDER = ['filter', 'farm', 'house', 'coop', 'pond', 'dock', 'radar', 'dojo', 'exchange'];
+D.RADAR = { max: 5, cost: lv => ({ wood: 40 * lv, stone: 30 * lv, metal: 50 * lv }) };
+
+// ---------------- 交易所 ----------------
+D.CONVERT = [   // 材料互換＋賣成金幣＋金幣買材料
+  { from: { wood: 10 }, to: { stone: 7 } }, { from: { stone: 10 }, to: { metal: 6 } }, { from: { metal: 10 }, to: { wood: 14 } },
+  { from: { wood: 20 }, to: { gold: 3 } }, { from: { stone: 20 }, to: { gold: 4 } }, { from: { metal: 20 }, to: { gold: 6 } },
+  { from: { gold: 5 }, to: { metal: 20 } },
+];
+D.STOCKS = [
+  { id: 'COCO', n: '椰子科技', p: 20, vol: 0.07, drift: 0.012 },
+  { id: 'T101', n: '101 地產', p: 50, vol: 0.05, drift: 0.008 },
+  { id: 'DSL', n: '柴油能源', p: 30, vol: 0.11, drift: 0.01 },
+  { id: 'SHRK', n: '鯊魚生技', p: 12, vol: 0.18, drift: 0.015 },
+  { id: 'OIL', n: '原油期貨', p: 80, vol: 0.25, drift: 0.005, fut: true },
+];
+D.MARKET_OPEN = 9;   // 每天早上 9 點開盤（價格變動）
+
+// ---------------- 神秘商人（特殊的島，用金幣買）----------------
+D.MERCHANT_N = 6;   // 每天上架幾樣
+
+// ---------------- 旗子樣式 ----------------
+D.FLAG = {
+  bg: ['#c0392b', '#1e88e5', '#2a9d5a', '#0f2236', '#8e44ad', '#e67e22', '#f4f4f4', '#d4a017', '#16a085', '#7a1f3d'],
+  fg: ['#ffffff', '#111111', '#f2c14e', '#ff6b5a', '#7cf0d0', '#c0392b'],
+  mat: [['cloth', '布'], ['silk', '絲綢'], ['leather', '皮革'], ['metal', '金屬'], ['rag', '破布']],
+  border: [['none', '無'], ['thin', '細框'], ['thick', '粗框'], ['double', '雙框'], ['zigzag', '鋸齒'], ['gold', '金邊']],
+  pat: [['none', '無'], ['hstripe', '橫條'], ['vstripe', '直條'], ['cross', '十字'], ['diag', '斜紋'], ['checker', '棋盤'], ['dots', '星點']],
+  sym: [['none', '無'], ['anchor', '錨'], ['skull', '骷髏'], ['star', '星星'], ['heart', '愛心'], ['paw', '狗掌'], ['cat', '貓臉'], ['sun', '太陽'], ['wave', '海浪'], ['palm', '椰子樹'], ['t101', '101']],
+  crest: [['none', '無'], ['shield', '盾徽'], ['circle', '圓徽'], ['laurel', '月桂'], ['crown', '王冠'], ['swords', '雙劍']],
+};
+D.FLAG_DEFAULT = { bg: '#c0392b', fg: '#ffffff', mat: 'cloth', border: 'thin', pat: 'none', sym: 'anchor', crest: 'none' };
+})();
+
+// ======================= 第 4 輪新增 =======================
+(function () {
+const D = G.D;
+D.MOOD_RATE *= 0.85;   // 情緒下降速度 -15%
+D.MOOD_GAIN = { craft: 6, kill: 1, boss: 15, buy: 8, profitMax: 15 };   // 做東西、殺怪、打王、買東西、股票賺錢都會加情緒
+D.SECRET_FLAGS = '666666';   // 全部島嶼插旗、開全部傳送
+// 新的普通海怪
+Object.assign(D.SEA, {
+  jelly: { n: '大水母', hp: 90, dmg: 8, cd: 1.4, spd: 4, r: 1.8, drops: { metal: [3, 6], squid: [0, 1] } },
+  angler: { n: '安康魚', hp: 180, dmg: 13, cd: 1.6, spd: 7, r: 1.8, drops: { bigfish: [1, 2], metal: [6, 12] } },
+  isopod: { n: '大王具足蟲', hp: 320, dmg: 15, cd: 2.0, spd: 5, r: 2.2, drops: { stone: [10, 20], metal: [10, 18] } },
+});
+D.SEA_POOL = { 1: [['shark', 2], ['jelly', 2]], 2: [['shark', 2], ['jelly', 2], ['angler', 1]], 3: [['shark', 1], ['squid', 1], ['angler', 2], ['isopod', 1]], 4: [['squid', 2], ['angler', 1], ['isopod', 2]], 5: [['squid', 2], ['isopod', 2], ['serpent', 1]] };
+// 沿途海上的沉沒地標
+D.LANDMARKS = [
+  { id: 'liberty', n: '沉沒的自由女神像', r: 9 },
+  { id: 'sphinx', n: '沉沒的人面獅身像', r: 14 },
+  { id: 'eiffel', n: '沉沒的巴黎鐵塔', r: 12 },
+  { id: 'pisa', n: '沉沒的比薩斜塔', r: 8 },
+];
+// 馬爾地夫 NPC：艾路貓與獵人
+D.NPC_TALK = [
+  ['獵人', '你也是從「古代世界」漂過來的嗎？'],
+  ['艾路貓', '喵！古代世界的人類每天都要去一個叫「上班」的地方，好辛苦的喵。'],
+  ['獵人', '早上擠捷運、晚上加班。一個月領的薪水，只夠付房租。'],
+  ['艾路貓', '房子貴到要不吃不喝四十年才買得起一間喵！我們一晚就能蓋好一間茅草屋喵。'],
+  ['獵人', '好不容易買了車，結果停車位比房子還難找。'],
+  ['艾路貓', '而且每天都在塞車喵！一條路塞成停車場，喇叭聲比海怪吼還大聲。'],
+  ['獵人', '現在想想……海平面上升之後，至少不用通勤了。'],
+  ['艾路貓', '在這裡曬太陽、釣魚、摸摸狗，才是真正的人生喵～'],
+];
 })();

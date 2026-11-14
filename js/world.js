@@ -108,6 +108,42 @@ W.gen = function () {
     lore.forEach(k => { const isl = list.find(i => !i.ruin); if (!isl) return; const p = clearSpot(isl, R, 0.18, 7); isl.ruin = Object.assign(p, { lore: k, kind: D.LORE[k].ruin }); });
     if (ring < D.RING_COUNT) for (let k = 0; k < D.DIESEL_PER_RING; k++) { const isl = list.find(i => !i.ruin && !i.diesel); if (!isl) break; isl.diesel = clearSpot(isl, R, 0.3, 4); }
   }
+  // 第 3 輪：每圈的 BOSS 島、神秘商人之島、海上 BOSS 海域
+  for (let ring = 1; ring <= D.RING_COUNT; ring++) {
+    const list = W.islands.filter(i => !i.starter && i.ring === ring && !i.ruin && !i.diesel && !i.boss).sort((a, b) => b.r - a.r);
+    (D.BOSS_LAND[Math.min(ring, 5)] || []).forEach(t => {
+      const isl = list.find(i => !i.boss); if (!isl) return;
+      const p = clearSpot(isl, R, 0.15, 6); isl.boss = { t, x: p.x, z: p.z };
+      isl.mons = isl.mons.slice(0, Math.ceil(isl.mons.length / 2));
+    });
+  }
+  const mc = W.islands.filter(i => !i.starter && i.ring === 2 && !i.ruin && !i.diesel && !i.boss).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+  if (mc) { const p = clearSpot(mc, R, 0, 6); mc.merchant = { x: p.x, z: p.z }; mc.mons = []; W.MERCHANT_ID = mc.id; }
+  W.seaBoss = [];
+  for (let ring = 2; ring <= D.RING_COUNT; ring++) {
+    const r0 = ring === 1 ? 140 : D.RINGS[ring - 2], r1 = D.RINGS[ring - 1] || maxD;
+    (D.BOSS_SEA[Math.min(ring, 5)] || []).forEach(t => {
+      for (let k = 0; k < 200; k++) {
+        const a = R() * Math.PI * 2, d = r0 + 80 + R() * (r1 - r0 - 160), x = Math.cos(a) * d, z = Math.sin(a) * d;
+        if (W.islands.some(i => Math.hypot(i.x - x, i.z - z) < i.r + 90)) continue;
+        if (W.seaBoss.some(b => Math.hypot(b.x - x, b.z - z) < 300)) continue;
+        if (Math.hypot(x - W.MAL.x, z - W.MAL.z) < 450) continue;
+        W.seaBoss.push({ id: W.seaBoss.length, t, ring, x, z }); break;
+      }
+    });
+  }
+  // 第 4 輪：沿途海上的沉沒地標（往北的航線附近，每圈一個）
+  W.landmarks = [];
+  D.LANDMARKS.forEach((lm, k) => {
+    const ring = Math.min(D.RING_COUNT, k + 2), r0 = D.RINGS[ring - 2] || 140, r1 = D.RINGS[ring - 1] || maxD - 400;
+    for (let tr = 0; tr < 300; tr++) {
+      const a = -Math.PI / 2 + (R() - 0.5) * 2.0, d = r0 + 60 + R() * Math.max(10, r1 - r0 - 120), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (W.islands.some(i => Math.hypot(i.x - x, i.z - z) < i.r + 60)) continue;
+      if ((W.seaBoss || []).some(b => Math.hypot(b.x - x, b.z - z) < 150)) continue;
+      if (Math.hypot(x - W.MAL.x, z - W.MAL.z) < 450) continue;
+      W.landmarks.push(Object.assign({ x, z, rot: R() * 6.28 }, lm)); break;
+    }
+  });
   // 馬爾地夫：主島＋五座小島（沒有怪物）
   const mal = makeIsland(W.MAL.x, W.MAL.z, 62, 'maldives', R); mal.goal = true; mal.a = [0.05, 0.03, 0.02];
   fillNodes(mal, R, 26); mal.nodes = mal.nodes.filter(n => Math.hypot(n.x - mal.x, n.z - mal.z) > 16);

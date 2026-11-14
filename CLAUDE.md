@@ -16,9 +16,12 @@
 - 更新完不要主動幫用戶開瀏覽器，給網址或檔案路徑就好。
 
 ## 框架（四款遊戲共用的習慣）
-- 右上齒輪設定：背景音樂開關＋音量、存檔匯出／匯入、神秘模式（密碼在 `D.SECRET_CODE`，效果在 ui.js）、抖內按鈕（PayPal `D.DONATE_URL`）。
+- 右上齒輪設定：背景音樂開關＋音量、存檔匯出／匯入、神秘模式（`D.SECRET_CODE` 7777777＝全部資源、`D.SECRET_FLAGS` 666666＝全部島插旗，效果在 ui.js）、抖內按鈕（PayPal `D.DONATE_URL`）。
 - 開場：取名 → 紙娃娃 → 選狗 → 劇情；名字顯示在左上角，點名字跳出抖內視窗。
 - 手機＋桌機都要能玩：手機面板從下方拉出、按鈕要大；桌機面板在右側。
-- 目前只有繁體中文。
+- 多語系（第 3 輪起）：繁中／English／簡中。畫面文字一律用 `G.t('繁中原文', {參數})`（key 就是繁中原文）；英文在 `lang/en.js`；改完跑 `node tools/i18n.js --missing` 看缺哪些英文，補完再跑 `node tools/i18n.js` 重新產生 `lang/zh-CN.js`（不要手改）。
 - 人物模組 `js/rig.js` 是從 `~/sky-rift-idle/js/rig.js` 複製過來的（前面加了 G.ART／G.CLASSES 墊片、drawWeapon 加了這款的武器）；天空裂洞那邊改了人物畫法，要的話再手動同步。
 - 像素風：renderer 用 1/像素大小 的解析度＋CSS pixelated；sprite 貼圖一律 NearestFilter。
+
+## 上線
+- Vercel 專案 faust777s-projects/maldives-before-i-die，正式網址 https://maldives-before-i-die.vercel.app；推 main 自動部署（vercel.json 關掉 dev 部署）。

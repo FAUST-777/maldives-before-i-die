@@ -348,6 +348,20 @@ window.G = window.G || {};
       });
     }
   }
+  // 武器小圖示（裝備欄用，第 3 輪）：武器斜放、加描邊，回傳 dataURL
+  const wIconCache = {};
+  R.weaponIcon = function (wp) {
+    const key = wp.type + wp.color; if (wIconCache[key]) return wIconCache[key];
+    const S = 3, c = G.ART.canvas(48 * S, 48 * S), x = c.getContext('2d');
+    const len = { tachi: 52, demonsword: 46, moonsword: 42, spear: 40, sharkblade: 40, chainsword: 36, anchor: 36 }[wp.type] || 30, k = Math.min(1.3, 50 / len);
+    x.scale(S, S); x.translate(10, 39); x.scale(k, k);
+    drawWeapon(x, wp, [0, 0], Math.PI * 0.75, false, Object.assign({}, STAND), [0, 0]);
+    const o = G.ART.canvas(c.width, c.height), oc = o.getContext('2d'), sil = G.ART.canvas(c.width, c.height), sc = sil.getContext('2d');
+    sc.drawImage(c, 0, 0); sc.globalCompositeOperation = 'source-in'; sc.fillStyle = '#1a1020'; sc.fillRect(0, 0, c.width, c.height);
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dx, dy]) => oc.drawImage(sil, dx * 2.5, dy * 2.5));
+    oc.drawImage(c, 0, 0);
+    return (wIconCache[key] = o.toDataURL());
+  };
   // 頭飾小圖示（選單用）：一顆戴著頭飾的頭，回傳 dataURL（每種只畫一次）
   const hwIconCache = {};
   R.hwIcon = function (kind) {
@@ -521,6 +535,31 @@ window.G = window.G || {};
         cel(ctx, () => { ctx.beginPath(); ctx.arc(0, -4, 2.6, 0, Math.PI * 2); }, '#6f7a86', '#3a3f48', 0.5, 0.5);
         cel(ctx, () => poly(ctx, [[-6, 18], [6, 18], [6, 20.4], [-6, 20.4]]), '#6f7a86', '#3a3f48', 0.5, 0.5);
         cel(ctx, () => { ctx.beginPath(); ctx.moveTo(-9, 22); ctx.quadraticCurveTo(0, 33, 9, 22); ctx.lineTo(10.5, 26); ctx.lineTo(7, 25); ctx.quadraticCurveTo(0, 30, -7, 25); ctx.lineTo(-10.5, 26); ctx.closePath(); }, '#7b8794', '#3a3f48', 0.6, 0.6);
+      } else if (t === 'chainsword') {       // 帝國鏈鋸劍：一圈鋸齒、金色護手
+        limb(ctx, [0, -4], [0, 6], 3, '#3a2a1a');
+        cel(ctx, () => poly(ctx, [[-5, 5], [5, 5], [5, 7.5], [-5, 7.5]]), '#d4a017', '#7a5a10', 0.5, 0.5);
+        cel(ctx, () => G.ART.rr(ctx, -3.2, 7.5, 6.4, 24, 2.5), '#3a3f48', '#1e2228', 0.5, 0.5);
+        ctx.fillStyle = wc; for (let y = 8.5; y < 31; y += 2.4) { poly(ctx, [[-3.2, y], [-5.2, y + 1.2], [-3.2, y + 2.2]]); ctx.fill(); }
+        ctx.fillStyle = '#9aa3ad'; ctx.fillRect(-0.8, 9, 1.6, 20);
+      } else if (t === 'moonsword') {        // 月光大劍：淡藍發光的寬劍
+        limb(ctx, [0, -5], [0, 6], 3, '#2a3a5a');
+        cel(ctx, () => poly(ctx, [[-5.5, 5.5], [5.5, 5.5], [4.5, 8], [-4.5, 8]]), '#c8d8f0', '#5a6a8a', 0.5, 0.5);
+        ctx.save(); ctx.shadowColor = '#7fd8ff'; ctx.shadowBlur = 6;
+        cel(ctx, () => poly(ctx, [[-3.4, 8], [3.4, 8], [4.6, 34], [0, 39], [-4.6, 34]]), wc, shade(wc, -50), 0.6, 0.6);
+        ctx.restore();
+        ctx.fillStyle = 'rgba(255,255,255,.75)'; poly(ctx, [[-0.6, 10], [0.6, 10], [1, 33], [-1, 33]]); ctx.fill();
+      } else if (t === 'demonsword') {       // 惡魔獵人闊劍：巨大闊劍、骷髏護手
+        limb(ctx, [0, -6], [0, 6], 3.2, '#7a1f2a');
+        cel(ctx, () => poly(ctx, [[-4.4, 8], [4.4, 8], [5.6, 36], [0, 42], [-5.6, 36]]), wc, shade(wc, -55), 0.6, 0.6);
+        ctx.fillStyle = shade(wc, -35); ctx.fillRect(-0.7, 10, 1.4, 26);
+        cel(ctx, () => poly(ctx, [[-7, 5], [7, 5], [6, 8.4], [-6, 8.4]]), '#5a5f68', '#2a2e34', 0.5, 0.5);
+        cel(ctx, () => { ctx.beginPath(); ctx.arc(0, 6.6, 3, 0, Math.PI * 2); }, '#ece6d8', '#9a9080', 0.4, 0.4);
+        ctx.fillStyle = '#1a1020'; ctx.fillRect(-1.6, 5.8, 1.2, 1.2); ctx.fillRect(0.4, 5.8, 1.2, 1.2);
+      } else if (t === 'tachi') {            // 武士大太刀：細長、微彎、白柄
+        cel(ctx, () => G.ART.rr(ctx, -1.4, -9, 2.8, 15, 1), '#f4f4f4', '#9aa3ad', 0.4, 0.4);
+        strokes(ctx, '#1a1020', 0.6, [[[-1.4, -6], [1.4, -4]], [[-1.4, -2], [1.4, 0]], [[-1.4, 2], [1.4, 4]]]);
+        cel(ctx, () => poly(ctx, [[-3, 6], [3, 6], [3, 7.6], [-3, 7.6]]), '#2a2a30', '#111', 0.3, 0.3);
+        cel(ctx, () => { ctx.beginPath(); ctx.moveTo(-1.2, 7.6); ctx.quadraticCurveTo(-3.4, 28, -1.6, 46); ctx.lineTo(0.8, 44); ctx.quadraticCurveTo(-0.6, 27, 1.2, 7.6); ctx.closePath(); }, wc, shade(wc, -60), 0.4, 0.4);
       } else if (t === 'sharkblade') {       // 鯊齒大刀
         limb(ctx, [0, -4], [0, 6], 3, '#3a2a1a');
         cel(ctx, () => poly(ctx, [[-3, 6], [3.4, 6], [5, 30], [0, 36], [-3, 30]]), wc, shade(wc, -45), 0.6, 0.6);

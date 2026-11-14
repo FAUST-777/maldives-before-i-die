@@ -178,11 +178,127 @@ M.mon = function (type, lv) {
     parts.seg = [];
     for (let i = 0; i < 9; i++) { const s = box(body, 1.2 - i * 0.07, 1.1 - i * 0.06, 1.4, i % 2 ? c : '#256b42', 0, 0, 0); parts.seg.push(s); }
   }
-  const sc = type === 'shark' || type === 'squid' || type === 'serpent' ? 1 : 1 + (lv - 1) * 0.08;
+  else newMon(type, body, parts);
+  const B = (D.MON[type] || D.SEA[type] || {});
+  const sc = B.boss ? (B.scale || 1) : type === 'shark' || type === 'squid' || type === 'serpent' ? 1 : 1 + (lv - 1) * 0.08;
   body.scale.setScalar(sc);
   return parts;
 };
+// 第 3 輪新怪物／BOSS（方塊拼）
+function legs4(body, c, w, h, xs, zs, parts) { for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new T.Group(); l.position.set(sx * xs, h, sz * zs); body.add(l); box(l, w, h, w, c, 0, -h / 2, 0); parts.anim.push(l); } }
+function biped(body, parts, o) {
+  for (const s of [-1, 1]) { const l = new T.Group(); l.position.set(s * o.hipX, o.legH, 0); body.add(l); box(l, o.legW, o.legH, o.legW, o.leg, 0, -o.legH / 2, 0); parts.anim.push(l); }
+  box(body, o.bw, o.bh, o.bd, o.body, 0, o.legH + o.bh / 2, 0);
+  for (const s of [-1, 1]) { const a = new T.Group(); a.position.set(s * (o.bw / 2 + o.armW / 2), o.legH + o.bh * 0.9, 0); body.add(a); box(a, o.armW, o.armH, o.armW, o.arm || o.body, 0, -o.armH / 2, 0); parts.anim.push(a); parts.arms = parts.arms || []; parts.arms.push(a); }
+  const hd = new T.Group(); hd.position.set(0, o.legH + o.bh + o.hs / 2, 0); body.add(hd); box(hd, o.hs, o.hs, o.hs, o.head, 0, 0, 0); parts.head = hd;
+  return hd;
+}
+function newMon(type, body, parts) {
+  if (type === 'clamspider') {
+    box(body, 1.2, 0.5, 1.0, '#c9b8a0', 0, 0.75, 0); const top = box(body, 1.25, 0.35, 1.05, '#e0d0b8', 0, 1.1, 0.1); top.rotation.x = -0.35;
+    add(body, sgeo(0.2), '#fff6e0', 0, 0.95, -0.4);
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const l = new T.Group(); l.position.set(s * 0.55, 0.7, -0.35 + k * 0.25); body.add(l); const m = box(l, 0.9, 0.08, 0.08, '#4a3a30', s * 0.4, -0.2, 0); m.rotation.z = s * 0.7; parts.anim.push(l); }
+    for (const s of [-1, 1]) box(body, 0.1, 0.1, 0.05, '#ff3030', s * 0.15, 0.9, -0.52);
+  } else if (type === 'runbird') {
+    for (const s of [-1, 1]) { const l = new T.Group(); l.position.set(s * 0.22, 1.0, 0); body.add(l); box(l, 0.12, 1.0, 0.12, '#e8a020', 0, -0.5, 0); box(l, 0.2, 0.06, 0.3, '#e8a020', 0, -1.0, -0.08); parts.anim.push(l); }
+    box(body, 0.75, 0.7, 1.0, '#f2d24a', 0, 1.35, 0); box(body, 0.3, 0.9, 0.3, '#f2d24a', 0, 2.0, -0.4);
+    box(body, 0.42, 0.4, 0.55, '#f2d24a', 0, 2.5, -0.55); box(body, 0.2, 0.14, 0.3, '#e8a020', 0, 2.45, -0.92);
+    for (const s of [-1, 1]) { box(body, 0.06, 0.08, 0.02, '#111', s * 0.16, 2.6, -0.83); box(body, 0.1, 0.5, 0.6, '#e8c040', s * 0.42, 1.4, 0.1); }
+    box(body, 0.5, 0.3, 0.4, '#f2d24a', 0, 1.55, 0.6).rotation.x = 0.6;
+  } else if (type === 'starfish') {
+    const c = '#ff7a5a';
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, arm = new T.Group(); arm.rotation.y = a; body.add(arm); box(arm, 0.3, 0.2, 0.9, c, 0, 0.4, -0.55); parts.anim.push(arm); }
+    add(body, cgeo(0.4, 0.4, 0.25, 8), c, 0, 0.45, 0);
+    for (const s of [-1, 1]) { add(body, sgeo(0.12), '#fff', s * 0.14, 0.62, -0.18); add(body, sgeo(0.06), '#111', s * 0.14, 0.66, -0.26); }
+    box(body, 0.2, 0.05, 0.05, '#7a1020', 0, 0.58, -0.32);
+  } else if (type === 'octo') {
+    const c = '#8fbfa8';
+    box(body, 0.9, 1.4, 0.8, c, 0, 1.4, 0); box(body, 0.3, 0.6, 0.3, c, 0, 1.6, -0.5);
+    for (const s of [-1, 1]) { box(body, 0.22, 0.12, 0.04, '#f4f0e0', s * 0.22, 1.85, -0.42); box(body, 0.08, 0.08, 0.02, '#c03030', s * 0.22, 1.83, -0.45); box(body, 0.26, 0.05, 0.03, '#5a7a68', s * 0.22, 1.95, -0.42); }
+    box(body, 0.1, 0.5, 0.1, '#3a2a1a', 0.35, 1.0, -0.45).rotation.x = 0.4;
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, l = new T.Group(); l.position.set(Math.cos(a) * 0.35, 0.7, Math.sin(a) * 0.3); body.add(l); box(l, 0.16, 0.7, 0.16, c, 0, -0.35, 0); parts.anim.push(l); }
+  } else if (type === 'skelpirate') {
+    const hd = biped(body, parts, { hipX: 0.15, legH: 0.8, legW: 0.12, leg: '#ece6d8', bw: 0.5, bh: 0.7, bd: 0.3, body: '#ece6d8', armW: 0.1, armH: 0.7, hs: 0.45, head: '#ece6d8' });
+    box(body, 0.56, 0.3, 0.34, '#2c3e50', 0, 1.05, 0);
+    for (const s of [-1, 1]) box(hd, 0.12, 0.12, 0.02, '#111', s * 0.1, 0.03, -0.23);
+    box(hd, 0.6, 0.15, 0.55, '#1a1a1a', 0, 0.28, 0); box(hd, 0.3, 0.22, 0.3, '#1a1a1a', 0, 0.42, 0); box(hd, 0.1, 0.1, 0.02, '#ece6d8', 0, 0.42, -0.16);
+    box(parts.arms[1], 0.05, 0.05, 0.8, '#c8ccd2', 0, -0.7, -0.35);
+  } else if (type === 'mutant') {
+    const hd = biped(body, parts, { hipX: 0.2, legH: 0.9, legW: 0.22, leg: '#3a4a3a', bw: 0.75, bh: 0.85, bd: 0.4, body: '#7a9a6a', armW: 0.22, armH: 0.95, hs: 0.5, head: '#8aa878', arm: '#7a9a6a' });
+    box(parts.arms[0], 0.4, 0.4, 0.4, '#a0c080', 0, -0.95, 0);
+    for (const s of [-1, 1]) box(hd, 0.12, 0.1, 0.02, '#ff4040', s * 0.12, 0.05, -0.26);
+    add(body, sgeo(0.25), '#b0d090', 0.3, 1.7, 0.2);
+  } else if (type === 'werewolf') {
+    const hd = biped(body, parts, { hipX: 0.2, legH: 0.9, legW: 0.24, leg: '#4a3a2e', bw: 0.8, bh: 0.9, bd: 0.5, body: '#6b5a4a', armW: 0.22, armH: 1.0, hs: 0.5, head: '#6b5a4a' });
+    box(hd, 0.3, 0.25, 0.35, '#5a4a3a', 0, -0.08, -0.35); box(hd, 0.1, 0.08, 0.06, '#111', 0, -0.02, -0.53);
+    for (const s of [-1, 1]) { const e = add(hd, cgeo(0, 0.12, 0.3, 4), '#4a3a2e', s * 0.17, 0.35, 0.05); box(hd, 0.08, 0.06, 0.02, '#ffde59', s * 0.12, 0.08, -0.26); }
+    box(body, 0.84, 0.3, 0.4, '#8a7a6a', 0, 1.6, -0.08);
+  } else if (type === 'cyclops') {
+    const hd = biped(body, parts, { hipX: 0.3, legH: 1.0, legW: 0.35, leg: '#8a6a4a', bw: 1.1, bh: 1.1, bd: 0.7, body: '#b08a6a', armW: 0.32, armH: 1.1, hs: 0.7, head: '#b08a6a' });
+    add(hd, sgeo(0.2), '#fff', 0, 0.06, -0.36); add(hd, sgeo(0.1), '#2060c0', 0, 0.06, -0.48);
+    box(body, 1.15, 0.35, 0.75, '#5a3a20', 0, 1.15, 0);
+    box(parts.arms[1], 0.3, 1.2, 0.3, '#6b4a2b', 0, -1.3, -0.3).rotation.x = 0.5;
+  } else if (type === 'deathknight') {
+    const hd = biped(body, parts, { hipX: 0.2, legH: 0.9, legW: 0.24, leg: '#3a3648', bw: 0.8, bh: 0.95, bd: 0.5, body: '#4a4458', armW: 0.22, armH: 0.9, hs: 0.48, head: '#5a5468' });
+    box(hd, 0.5, 0.08, 0.02, '#9dff9d', 0, 0.02, -0.25);
+    for (const s of [-1, 1]) box(body, 0.35, 0.25, 0.55, '#3a3648', s * 0.5, 1.8, 0);
+    const cape = box(body, 0.8, 1.4, 0.06, '#1a1424', 0, 1.2, 0.3); cape.rotation.x = 0.15;
+    box(parts.arms[1], 0.1, 0.1, 1.8, '#a8c8b8', 0, -0.9, -0.8);
+  } else if (type === 'lavagolem') {
+    box(body, 2.0, 1.8, 1.4, '#3a2a2a', 0, 2.1, 0); box(body, 1.0, 0.9, 0.9, '#3a2a2a', 0, 3.4, -0.1);
+    for (let i = 0; i < 6; i++) add(body, bgeo(0.3, 0.3, 0.05), basic('#ff6a20'), -0.7 + (i % 3) * 0.7, 1.6 + Math.floor(i / 3) * 0.7, -0.71);
+    for (const s of [-1, 1]) { box(body, 0.2, 0.2, 0.02, basic('#ffde59'), s * 0.22, 3.5, -0.56); const a = new T.Group(); a.position.set(s * 1.25, 2.8, 0); body.add(a); box(a, 0.7, 1.8, 0.7, '#4a3030', 0, -0.8, 0); parts.anim.push(a); box(body, 0.7, 1.2, 0.7, '#3a2a2a', s * 0.55, 0.6, 0); }
+  } else if (type === 'pirateking') {
+    const hd = biped(body, parts, { hipX: 0.2, legH: 0.9, legW: 0.24, leg: '#2a2a2a', bw: 0.85, bh: 0.95, bd: 0.5, body: '#7a1f2a', armW: 0.22, armH: 0.95, hs: 0.5, head: '#ece6d8' });
+    box(hd, 0.75, 0.15, 0.6, '#1a1a1a', 0, 0.3, 0); box(hd, 0.35, 0.3, 0.35, '#1a1a1a', 0, 0.48, 0); box(hd, 0.12, 0.1, 0.02, '#f2c14e', 0, 0.5, -0.18);
+    for (const s of [-1, 1]) box(hd, 0.12, 0.12, 0.02, s < 0 ? '#111' : '#9dff9d', s * 0.11, 0.03, -0.26);
+    box(body, 0.9, 0.12, 0.55, '#f2c14e', 0, 1.25, 0);
+    box(parts.arms[1], 0.08, 0.14, 1.2, '#dfe6ee', 0, -0.9, -0.5);
+    const cape = box(body, 0.9, 1.3, 0.06, '#2a0a10', 0, 1.25, 0.3); cape.rotation.x = 0.15;
+  } else if (type === 'jelly') {
+    add(body, cache('jdome', () => new T.SphereGeometry(1.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), mat('#ff9ad8', { transparent: true, opacity: 0.75 }), 0, 0.4, 0);
+    add(body, sgeo(0.6), basic('#ffe0f4'), 0, 0.9, 0);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, tn = new T.Group(); tn.position.set(Math.cos(a) * 1.0, 0.3, Math.sin(a) * 1.0); body.add(tn); box(tn, 0.12, 2.4, 0.12, mat('#ffb0e0', { transparent: true, opacity: 0.7 }), 0, -1.2, 0); parts.anim.push(tn); }
+  } else if (type === 'angler') {
+    box(body, 1.8, 1.6, 2.2, '#3a3348', 0, 0, 0); box(body, 1.9, 0.6, 0.6, '#2a2438', 0, -0.5, -1.2);
+    for (let k = 0; k < 6; k++) { box(body, 0.1, 0.35, 0.1, '#f4f0e0', -0.75 + k * 0.3, 0.05, -1.45); box(body, 0.1, 0.3, 0.1, '#f4f0e0', -0.7 + k * 0.3, -0.25, -1.45); }
+    const st = box(body, 0.08, 1.4, 0.08, '#3a3348', 0, 1.3, -0.8); st.rotation.x = -0.6; add(body, sgeo(0.28), basic('#ffef7a'), 0, 1.75, -1.65);
+    for (const s2 of [-1, 1]) add(body, sgeo(0.18), basic('#ffef7a'), s2 * 0.55, 0.45, -1.0);
+    const tl = new T.Group(); tl.position.set(0, 0, 1.1); body.add(tl); box(tl, 0.12, 1.2, 0.8, '#2a2438', 0, 0, 0.4); parts.anim.push(tl);
+  } else if (type === 'isopod') {
+    for (let k = 0; k < 7; k++) box(body, 2.2 - Math.abs(k - 3) * 0.15, 0.9 - Math.abs(k - 3) * 0.05, 0.6, k % 2 ? '#8a8aa0' : '#9a9ab4', 0, 0.2, -1.8 + k * 0.6);
+    for (const s2 of [-1, 1]) { for (let k = 0; k < 6; k++) { const l = new T.Group(); l.position.set(s2 * 1.0, -0.1, -1.5 + k * 0.6); body.add(l); box(l, 0.7, 0.1, 0.1, '#6a6a80', s2 * 0.35, -0.2, 0).rotation.z = s2 * 0.5; parts.anim.push(l); } box(body, 0.2, 0.15, 0.05, '#111', s2 * 0.45, 0.4, -2.12); box(body, 0.06, 0.06, 1.2, '#7a7a90', s2 * 0.4, 0.3, -2.6).rotation.y = s2 * 0.4; }
+  } else if (type === 'whitewhale') {
+    box(body, 2.6, 2.2, 7, '#eef2f4', 0, 0, 0); box(body, 2.2, 1.2, 1.4, '#eef2f4', 0, 0.4, -4); box(body, 2.4, 0.6, 6, '#cfd8de', 0, -1.1, 0);
+    const tl = new T.Group(); tl.position.set(0, 0, 3.6); body.add(tl); box(tl, 3.6, 0.2, 1.2, '#dfe6ea', 0, 0.3, 0.8); parts.anim.push(tl);
+    for (const s of [-1, 1]) { box(body, 0.15, 0.2, 0.2, '#111', s * 1.1, 0.4, -3.4); box(body, 1.4, 0.15, 0.8, '#dfe6ea', s * 1.6, -0.6, -1).rotation.z = s * 0.4; }
+  } else if (type === 'nautilus') {
+    add(body, cache('naut', () => new T.TorusGeometry(2.2, 1.2, 6, 12)), '#e8d0b0', 0, 2.2, 0.6).rotation.y = Math.PI / 2;
+    for (let k = 0; k < 6; k++) box(body, 0.3, 0.3, 2.6, '#a0522d', 0.2, 1 + k * 0.6, 0.6).rotation.x = k * 0.5;
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI - Math.PI / 2, t = new T.Group(); t.position.set(Math.sin(a) * 1.1, 0.6, -1.6); body.add(t); box(t, 0.2, 0.2, 2.0, '#c89a7a', 0, 0, -1); parts.anim.push(t); }
+    for (const s of [-1, 1]) add(body, sgeo(0.3), '#111', s * 0.8, 1.6, -1.7);
+  } else if (type === 'hydra') {
+    const c = '#2e5d7f';
+    box(body, 3.2, 1.6, 4.5, c, 0, 0, 0);
+    parts.heads = [];
+    for (let k = 0; k < 9; k++) {
+      const a = -1 + k * 0.25, n = new T.Group(); n.position.set(Math.sin(a) * 1.4, 0.6, -1.6); n.rotation.y = a; body.add(n);
+      box(n, 0.5, 0.5, 0.5, c, 0, 1.0, 0); box(n, 0.45, 0.45, 0.45, c, 0, 2.0, -0.2); const h = box(n, 0.8, 0.6, 1.0, '#3a7a9a', 0, 3.0, -0.5);
+      box(n, 0.1, 0.1, 0.05, '#ffde59', 0.2, 3.15, -1.0); box(n, 0.1, 0.1, 0.05, '#ffde59', -0.2, 3.15, -1.0);
+      parts.heads.push(n);
+    }
+  }
+}
 M.animMon = function (p, type, t, moving, atk) {
+  if (p.heads) p.heads.forEach((n, i) => { n.rotation.x = Math.sin(t * 2 + i) * 0.25 - (atk > 0 ? atk * 0.6 : 0); });
+  if (['clamspider', 'runbird', 'octo', 'skelpirate', 'mutant', 'werewolf', 'cyclops', 'deathknight', 'pirateking', 'lavagolem'].includes(type)) {
+    p.anim.forEach((l, i) => { l.rotation.x = (p.arms && p.arms.includes(l) && atk > 0) ? -1.8 * atk : moving ? Math.sin(t * 9 + i * Math.PI) * 0.6 : 0; });
+    return;
+  }
+  if (type === 'starfish') { p.body.rotation.y += moving ? 0.15 : 0.02; return; }
+  if (type === 'jelly') { p.body.position.y = Math.sin(t * 2) * 0.3; p.anim.forEach((x, i) => { x.rotation.x = Math.sin(t * 3 + i) * 0.3; }); return; }
+  if (type === 'isopod') { p.anim.forEach((x, i) => { x.rotation.x = Math.sin(t * 10 + i) * 0.4; }); return; }
+  if (type === 'whitewhale' || type === 'nautilus' || type === 'angler') { p.anim.forEach((x, i) => { x.rotation.x = Math.sin(t * 3 + i) * 0.3; }); return; }
   if (type === 'gull') p.anim.forEach((w, i) => { w.rotation.z = Math.sin(t * 12) * 0.7 * (i ? -1 : 1); });
   else if (type === 'crab') p.anim.forEach((c, i) => { c.rotation.x = atk > 0 ? -0.8 * atk : Math.sin(t * 3 + i) * 0.15; });
   else if (type === 'boar') p.anim.forEach((l, i) => { l.rotation.x = moving ? Math.sin(t * 14 + (i % 2) * Math.PI) * 0.6 : 0; });
@@ -243,6 +359,21 @@ M.building = function (t, b) {
     else add(g, cgeo(2, 2, 0.12, 14), '#4fa3d8', 0, 0.08, 0);
     for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; box(g, 0.1, 0.6, 0.1, '#8a6a43', Math.cos(a) * 2.3, 0.3, Math.sin(a) * 2.3); }
     g.userData.pets = new T.Group(); g.add(g.userData.pets);
+  } else if (t === 'radar') {
+    box(g, 1.6, 1.2, 1.6, '#6f7a86', 0, 0.6, 0); cyl(g, 0.12, 0.15, 3, '#9aa3ad', 0, 2.6, 0);
+    const dish = new T.Group(); dish.position.y = 4.1; g.add(dish); g.userData.spin = dish;
+    const d = add(dish, cache('dish', () => new T.SphereGeometry(1.3, 10, 5, 0, Math.PI * 2, 0, Math.PI / 3)), '#e8edf2', 0, 0, 0); d.rotation.x = Math.PI / 2.4;
+    add(dish, sgeo(0.15), basic('#ff4040'), 0, 0.3, -0.6);
+  } else if (t === 'dojo') {
+    box(g, 4.6, 0.2, 4.6, '#b08a5a', 0, 0.1, 0);
+    for (const [x, z] of [[-1.4, -1.2], [1.4, -1.2], [0, 1.3]]) { cyl(g, 0.3, 0.35, 1.8, '#9a7040', x, 1.1, z, 8); box(g, 1.3, 0.18, 0.18, '#7a5030', x, 1.5, z - 0.3); add(g, sgeo(0.32), '#9a7040', x, 2.2, z); }
+    box(g, 0.2, 2.6, 0.2, '#5a3a20', -2.1, 1.3, 2.1); box(g, 0.2, 2.6, 0.2, '#5a3a20', 2.1, 1.3, 2.1); box(g, 4.6, 0.3, 0.3, '#c0392b', 0, 2.6, 2.1);
+  } else if (t === 'exchange') {
+    box(g, 4.6, 3.0, 3.6, '#e8edf2', 0, 1.5, 0); box(g, 4.9, 0.3, 3.9, '#2c3e50', 0, 3.1, 0);
+    for (let k = 0; k < 4; k++) box(g, 0.3, 2.6, 0.3, '#cfd6dd', -1.8 + k * 1.2, 1.3, -1.9);
+    const board = box(g, 3.6, 1.0, 0.06, basic('#0a2a1a'), 0, 3.9, -1.0);
+    const bars = [0.4, 0.7, 0.5, 0.9, 1.1]; bars.forEach((h, k) => add(g, bgeo(0.4, h * 0.7, 0.05), basic(k % 2 ? '#40e070' : '#ff5050'), -1.2 + k * 0.6, 3.6 + h * 0.35, -1.04));
+    add(g, cgeo(0, 0.6, 1.0, 4), '#40e070', 1.9, 4.3, -1.0).rotation.z = -0.6;
   } else if (t === 'dock') {
     box(g, 3.4, 0.3, 5.5, '#8a6a43', 0, 0.3, 0);
     for (const s of [-1, 1]) for (let k = 0; k < 3; k++) cyl(g, 0.15, 0.15, 2, '#5a3a20', s * 1.6, -0.5, -2 + k * 2);
@@ -271,10 +402,11 @@ M.crop = function (kind, stage) {
   }
   return g;
 };
-M.flag = function (color) {
+M.flag = function () {
   const g = new T.Group();
   cyl(g, 0.06, 0.06, 4, '#ddd', 0, 2, 0);
-  const f = box(g, 1.6, 1.0, 0.05, color || '#e94f37', 0.82, 3.4, 0); g.userData.cloth = f;
+  const f = new T.Mesh(cache('flagp', () => new T.PlaneGeometry(1.92, 1.2)), cache('flagm', () => new T.MeshLambertMaterial({ map: M.flagTexture(), side: T.DoubleSide, transparent: true, alphaTest: 0.3 })));
+  f.position.set(0.98, 3.4, 0); g.add(f); g.userData.cloth = f;
   add(g, sgeo(0.12), '#f2c14e', 0, 4.05, 0);
   return g;
 };
@@ -379,6 +511,156 @@ M.selRing = function () {
   d.rotation.x = -Math.PI / 2; d.position.y = 0.02;
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, m = add(g, cgeo(0, 0.18, 0.4, 4), basic('#ffe066'), Math.cos(a) * 1.25, 0.25, Math.sin(a) * 1.25); m.rotation.z = Math.PI / 2; m.rotation.y = -a; }
   g.renderOrder = 5;
+  return g;
+};
+
+// ---------------- 神秘商人（兜帽斗篷＋提燈）----------------
+M.merchant = function () {
+  const g = new T.Group();
+  add(g, cgeo(0.5, 0.9, 1.8, 8), '#3a2a5a', 0, 0.9, 0);
+  add(g, cgeo(0.1, 0.55, 0.8, 8), '#2a1a4a', 0, 2.1, 0);
+  box(g, 0.5, 0.35, 0.05, '#111', 0, 1.95, -0.35);
+  for (const s of [-1, 1]) add(g, sgeo(0.06), basic('#ffde59'), s * 0.1, 1.98, -0.38);
+  box(g, 0.05, 0.6, 0.05, '#5a3a20', 0.6, 1.3, -0.3); add(g, sgeo(0.18), basic('#ffb040'), 0.6, 0.95, -0.3);
+  box(g, 1.6, 0.6, 1.0, '#7a5030', -1.4, 0.3, 0.2); for (let k = 0; k < 3; k++) add(g, sgeo(0.15), basic(['#f06ccb', '#7fd8ff', '#f2c14e'][k]), -1.9 + k * 0.5, 0.75, 0.2);
+  const lab = M.label('🪙', { h: 1.4, depthTest: false }); lab.position.y = 3.4; lab.renderOrder = 20; g.add(lab);
+  return g;
+};
+// ---------------- 旗子樣式（底色、材質、邊框、底圖、符號、家徽）----------------
+M.drawFlag = function (cx, st, W, H) {
+  const u = W / 64;
+  cx.save(); cx.scale(u, u); const w = 64, h = 40;
+  cx.fillStyle = st.bg; cx.fillRect(0, 0, w, h);
+  const fg = st.fg;
+  cx.fillStyle = fg; cx.globalAlpha = 0.55;
+  if (st.pat === 'hstripe') for (let y = 0; y < h; y += 10) cx.fillRect(0, y, w, 5);
+  if (st.pat === 'vstripe') for (let x = 0; x < w; x += 12) cx.fillRect(x, 0, 6, h);
+  if (st.pat === 'cross') { cx.fillRect(18, 0, 7, h); cx.fillRect(0, 16, w, 7); }
+  if (st.pat === 'diag') for (let k = -h; k < w; k += 10) { cx.beginPath(); cx.moveTo(k, h); cx.lineTo(k + 5, h); cx.lineTo(k + 5 + h, 0); cx.lineTo(k + h, 0); cx.fill(); }
+  if (st.pat === 'checker') for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8; x < w; x += 16) cx.fillRect(x, y, 8, 8);
+  if (st.pat === 'dots') for (let y = 4; y < h; y += 9) for (let x = 4 + (y % 2) * 4; x < w; x += 10) cx.fillRect(x, y, 2, 2);
+  cx.globalAlpha = 1;
+  // 家徽（在符號後面）
+  const CX = 32, CY = 20;
+  if (st.crest === 'shield') { cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.moveTo(CX - 11, CY - 13); cx.lineTo(CX + 11, CY - 13); cx.lineTo(CX + 11, CY + 2); cx.lineTo(CX, CY + 15); cx.lineTo(CX - 11, CY + 2); cx.closePath(); cx.fill(); cx.strokeStyle = fg; cx.lineWidth = 2; cx.stroke(); }
+  if (st.crest === 'circle') { cx.strokeStyle = fg; cx.lineWidth = 2; cx.beginPath(); cx.arc(CX, CY, 13, 0, 7); cx.stroke(); cx.beginPath(); cx.arc(CX, CY, 10, 0, 7); cx.stroke(); }
+  if (st.crest === 'laurel') { cx.fillStyle = '#5aa04a'; for (let k = 0; k < 6; k++) for (const s of [-1, 1]) { cx.beginPath(); cx.ellipse(CX + s * (11 + Math.sin(k) * 1), CY + 10 - k * 3.6, 2.4, 1.2, s * 0.7, 0, 7); cx.fill(); } }
+  if (st.crest === 'crown') { cx.fillStyle = '#f2c14e'; cx.beginPath(); cx.moveTo(CX - 10, CY - 8); cx.lineTo(CX - 10, CY - 15); cx.lineTo(CX - 5, CY - 11); cx.lineTo(CX, CY - 17); cx.lineTo(CX + 5, CY - 11); cx.lineTo(CX + 10, CY - 15); cx.lineTo(CX + 10, CY - 8); cx.closePath(); cx.fill(); }
+  if (st.crest === 'swords') { cx.strokeStyle = '#dfe6ee'; cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(CX - 14, CY - 14); cx.lineTo(CX + 14, CY + 14); cx.moveTo(CX + 14, CY - 14); cx.lineTo(CX - 14, CY + 14); cx.stroke(); }
+  // 符號
+  cx.fillStyle = fg; cx.strokeStyle = fg; cx.lineWidth = 2.4; cx.lineCap = 'round';
+  const sym = st.sym;
+  if (sym === 'anchor') { cx.beginPath(); cx.arc(CX, CY - 8, 2.5, 0, 7); cx.moveTo(CX, CY - 5); cx.lineTo(CX, CY + 9); cx.moveTo(CX - 5, CY - 2); cx.lineTo(CX + 5, CY - 2); cx.moveTo(CX - 8, CY + 3); cx.quadraticCurveTo(CX, CY + 14, CX + 8, CY + 3); cx.stroke(); }
+  if (sym === 'skull') { cx.beginPath(); cx.arc(CX, CY - 2, 8, 0, 7); cx.fill(); cx.fillRect(CX - 5, CY + 4, 10, 5); cx.fillStyle = st.bg; cx.fillRect(CX - 5, CY - 4, 4, 4); cx.fillRect(CX + 1, CY - 4, 4, 4); cx.fillRect(CX - 1, CY + 2, 2, 2); }
+  if (sym === 'star') { cx.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 4.5 : 10; cx.lineTo(CX + Math.cos(a) * r, CY + Math.sin(a) * r); } cx.fill(); }
+  if (sym === 'heart') { cx.beginPath(); cx.moveTo(CX, CY + 9); cx.bezierCurveTo(CX - 14, CY - 2, CX - 6, CY - 12, CX, CY - 4); cx.bezierCurveTo(CX + 6, CY - 12, CX + 14, CY - 2, CX, CY + 9); cx.fill(); }
+  if (sym === 'paw') { cx.beginPath(); cx.ellipse(CX, CY + 4, 6, 5, 0, 0, 7); cx.fill(); [[-7, -3], [-2.5, -7], [2.5, -7], [7, -3]].forEach(([x, y]) => { cx.beginPath(); cx.arc(CX + x, CY + y, 2.4, 0, 7); cx.fill(); }); }
+  if (sym === 'cat') { cx.beginPath(); cx.arc(CX, CY + 1, 8, 0, 7); cx.moveTo(CX - 8, CY - 2); cx.lineTo(CX - 7, CY - 11); cx.lineTo(CX - 2, CY - 6); cx.moveTo(CX + 8, CY - 2); cx.lineTo(CX + 7, CY - 11); cx.lineTo(CX + 2, CY - 6); cx.fill(); cx.fillStyle = st.bg; cx.fillRect(CX - 4, CY - 1, 2, 3); cx.fillRect(CX + 2, CY - 1, 2, 3); }
+  if (sym === 'sun') { cx.beginPath(); cx.arc(CX, CY, 6, 0, 7); cx.fill(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; cx.beginPath(); cx.moveTo(CX + Math.cos(a) * 8, CY + Math.sin(a) * 8); cx.lineTo(CX + Math.cos(a) * 12, CY + Math.sin(a) * 12); cx.stroke(); } }
+  if (sym === 'wave') { for (const dy of [-5, 2, 9]) { cx.beginPath(); for (let x = -12; x <= 12; x += 1) cx.lineTo(CX + x, CY + dy + Math.sin(x * 0.5) * 2.5); cx.stroke(); } }
+  if (sym === 'palm') { cx.beginPath(); cx.moveTo(CX - 1, CY + 12); cx.quadraticCurveTo(CX + 2, CY, CX, CY - 6); cx.stroke(); for (let k = 0; k < 5; k++) { const a = -Math.PI + k * Math.PI / 4; cx.beginPath(); cx.moveTo(CX, CY - 6); cx.quadraticCurveTo(CX + Math.cos(a) * 6, CY - 12, CX + Math.cos(a) * 11, CY - 4 + Math.abs(Math.sin(a)) * -2); cx.stroke(); } }
+  if (sym === 't101') { for (let k = 0; k < 4; k++) { cx.beginPath(); cx.moveTo(CX - 4, CY + 10 - k * 5); cx.lineTo(CX + 4, CY + 10 - k * 5); cx.lineTo(CX + 5.5, CY + 5 - k * 5); cx.lineTo(CX - 5.5, CY + 5 - k * 5); cx.closePath(); cx.fill(); } cx.fillRect(CX - 0.6, CY - 16, 1.2, 6); }
+  // 材質
+  if (st.mat === 'silk') { const gr = cx.createLinearGradient(0, 0, w, h); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,.25)'); cx.fillStyle = gr; cx.fillRect(0, 0, w, h); }
+  if (st.mat === 'leather') { const R = G.rng(5); cx.fillStyle = 'rgba(60,30,10,.35)'; cx.fillRect(0, 0, w, h); for (let k = 0; k < 140; k++) { cx.fillStyle = `rgba(0,0,0,${R() * 0.25})`; cx.fillRect(R() * w, R() * h, 1, 1); } }
+  if (st.mat === 'metal') { cx.fillStyle = 'rgba(255,255,255,.18)'; for (let y = 0; y < h; y += 4) cx.fillRect(0, y, w, 1); cx.fillStyle = 'rgba(0,0,0,.25)'; [4, 60].forEach(x => [4, 36].forEach(y => cx.fillRect(x - 1, y - 1, 2, 2))); }
+  if (st.mat === 'rag') { cx.clearRect(0, 0, 0, 0); cx.globalCompositeOperation = 'destination-out'; const R = G.rng(9); for (let y = 0; y < h; y += 3) { const d = 2 + R() * 6; cx.fillRect(w - d, y, d, 3); } for (let k = 0; k < 5; k++) { cx.beginPath(); cx.arc(10 + R() * 44, 5 + R() * 30, 1 + R() * 2, 0, 7); cx.fill(); } cx.globalCompositeOperation = 'source-over'; }
+  // 邊框
+  const bc = st.border === 'gold' ? '#f2c14e' : fg;
+  cx.strokeStyle = bc; cx.lineCap = 'butt';
+  if (st.border === 'thin') { cx.lineWidth = 1.5; cx.strokeRect(1.5, 1.5, w - 3, h - 3); }
+  if (st.border === 'thick' || st.border === 'gold') { cx.lineWidth = 4; cx.strokeRect(2, 2, w - 4, h - 4); }
+  if (st.border === 'double') { cx.lineWidth = 1.5; cx.strokeRect(1.5, 1.5, w - 3, h - 3); cx.strokeRect(5, 5, w - 10, h - 10); }
+  if (st.border === 'zigzag') { cx.fillStyle = fg; for (let x = 0; x < w; x += 4) { cx.beginPath(); cx.moveTo(x, h); cx.lineTo(x + 2, h - 4); cx.lineTo(x + 4, h); cx.fill(); cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x + 2, 4); cx.lineTo(x + 4, 0); cx.fill(); } }
+  cx.restore();
+};
+let flagCanvas = null, flagTex = null;
+M.flagTexture = function (st) {
+  if (!flagCanvas) { flagCanvas = document.createElement('canvas'); flagCanvas.width = 64; flagCanvas.height = 40; flagTex = new T.CanvasTexture(flagCanvas); flagTex.magFilter = T.NearestFilter; flagTex.minFilter = T.NearestFilter; flagTex.generateMipmaps = false; flagTex.colorSpace = T.SRGBColorSpace; }
+  if (st) { const cx = flagCanvas.getContext('2d'); cx.clearRect(0, 0, 64, 40); M.drawFlag(cx, st, 64, 40); flagTex.needsUpdate = true; }
+  return flagTex;
+};
+M.flagURL = function (st, w = 128) { const c = document.createElement('canvas'); c.width = w; c.height = w * 40 / 64; M.drawFlag(c.getContext('2d'), st, c.width, c.height); return c.toDataURL(); };
+
+// ---------------- 第 4 輪：沉沒的地標（只露出上半部）----------------
+M.landmark = function (id) {
+  const g = new T.Group();
+  if (id === 'liberty') {
+    const c = '#6fa58f', d = '#5a8a76';
+    box(g, 8, 6, 8, '#9a9080', 0, -2, 0); box(g, 6, 3, 6, '#a89e8e', 0, 2.5, 0);
+    add(g, cgeo(1.6, 2.8, 9, 8), c, 0, 8.5, 0);
+    box(g, 2.4, 2.2, 2.0, c, 0, 14, 0); box(g, 1.6, 1.8, 1.6, c, 0, 16, 0);
+    for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * 0.35, sp = add(g, cgeo(0, 0.25, 1.6, 4), d, Math.sin(a) * 0.9, 17.4, Math.cos(a) * 0.9 - 0.3); sp.rotation.x = -0.5; sp.rotation.z = -Math.sin(a) * 0.5; }
+    const arm = box(g, 0.8, 5, 0.8, c, 1.5, 17.5, 0); arm.rotation.z = -0.2;
+    add(g, cgeo(0.7, 0.4, 1.2, 8), '#c8a050', 2.0, 20.4, 0); add(g, cgeo(0, 0.6, 1.4, 6), basic('#ffb040'), 2.0, 21.6, 0);
+    box(g, 1.6, 2, 0.4, d, -1.4, 12, -0.8).rotation.z = 0.3;
+    g.rotation.z = 0.12;
+  } else if (id === 'sphinx') {
+    const c = '#d8b878', d = '#b89858';
+    box(g, 7, 4, 16, c, 0, 0, 0);
+    for (const s2 of [-1, 1]) box(g, 2.2, 1.6, 6, d, s2 * 2.4, -0.8, -9.5);
+    box(g, 5, 5, 4.4, c, 0, 4.4, -7);
+    box(g, 6.4, 4.6, 3.4, '#2e5aa8', 0, 5, -6.4); for (let k = 0; k < 4; k++) box(g, 6.5, 0.4, 3.5, '#f2c14e', 0, 3.2 + k * 1.1, -6.4);
+    box(g, 4, 3.6, 0.3, c, 0, 4.6, -9.2); box(g, 0.8, 0.5, 0.2, '#3a2a1a', -0.9, 5.4, -9.4); box(g, 0.8, 0.5, 0.2, '#3a2a1a', 0.9, 5.4, -9.4);
+    g.position.y = -1.5;
+  } else if (id === 'eiffel') {
+    const c = '#7a5a40';
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = box(g, 1.2, 16, 1.2, c, sx * 4.2, 0, sz * 4.2); l.rotation.x = sz * 0.22; l.rotation.z = -sx * 0.22; }
+    box(g, 9, 0.8, 9, c, 0, 7.5, 0);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = box(g, 0.8, 12, 0.8, c, sx * 1.6, 13.5, sz * 1.6); l.rotation.x = sz * 0.12; l.rotation.z = -sx * 0.12; }
+    box(g, 4.4, 0.6, 4.4, c, 0, 19.5, 0); add(g, cgeo(0.3, 1.0, 12, 4), c, 0, 25.5, 0).rotation.y = Math.PI / 4;
+    add(g, sgeo(0.4), basic('#ffde59'), 0, 31.6, 0);
+    for (let k = 0; k < 6; k++) box(g, 8.8 - k * 0.6, 0.15, 0.15, '#5a4030', 0, 1 + k * 1.1, 4.3 - k * 0.2);
+    g.rotation.x = 0.08;
+  } else if (id === 'pisa') {
+    const t2 = new T.Group(); t2.rotation.z = 0.28; g.add(t2);
+    for (let k = 0; k < 7; k++) {
+      cyl(t2, 3, 3, 3.2, '#f4f0e6', 0, k * 3.4, 0, 14);
+      cyl(t2, 3.3, 3.3, 0.4, '#d8d0c0', 0, k * 3.4 + 1.6, 0, 14);
+      for (let a = 0; a < 10; a++) { const an = a / 10 * Math.PI * 2; box(t2, 0.5, 2.2, 0.2, '#9a9080', Math.cos(an) * 3.05, k * 3.4, Math.sin(an) * 3.05).rotation.y = -an; }
+    }
+    cyl(t2, 2.2, 2.4, 2.6, '#f4f0e6', 0, 24.5, 0, 12);
+    g.position.y = -5;
+  }
+  return g;
+};
+// ---------------- 第 4 輪：馬爾地夫中央的兩層茅草華麗別墅（霓虹燈）----------------
+M.villa = function () {
+  const g = new T.Group(), neon = [];
+  box(g, 16, 0.6, 14, '#e8dcc0', 0, 0.3, 0);
+  add(g, bgeo(8, 0.1, 5), basic('#2bd0c8'), 3, 0.65, 4.5);   // 無邊際泳池
+  // 一樓
+  box(g, 12, 4, 9, '#f6eedc', 0, 2.6, -1);
+  box(g, 10, 2.6, 0.12, '#7fd0f0', 0, 2.4, 3.52);
+  for (let k = 0; k < 6; k++) cyl(g, 0.22, 0.22, 4, '#a07a4a', -5.6 + k * 2.24, 2.6, 3.8, 6);
+  box(g, 13.2, 0.4, 10.4, '#8a6a43', 0, 4.8, -1);
+  // 二樓
+  box(g, 9, 3.4, 7, '#f6eedc', 0, 6.7, -1.6);
+  box(g, 7, 2, 0.12, '#7fd0f0', 0, 6.7, 1.92);
+  box(g, 10.4, 0.2, 2.4, '#a07a4a', 0, 5.1, 3.0); for (let k = 0; k < 9; k++) box(g, 0.1, 0.9, 0.1, '#7a5a3a', -4.8 + k * 1.2, 5.6, 4.1);
+  // 茅草屋頂（兩層）
+  const r1 = add(g, cgeo(0, 10.5, 3.2, 4), '#c8a060', 0, 10.0, -1.6); r1.rotation.y = Math.PI / 4; r1.scale.set(1, 1, 0.75);
+  const r2 = add(g, cgeo(0, 6.4, 2.6, 4), '#b08848', 0, 12.4, -1.6); r2.rotation.y = Math.PI / 4; r2.scale.set(1, 1, 0.75);
+  add(g, sgeo(0.4), '#8a6a3a', 0, 13.8, -1.6);
+  // 霓虹燈：沿著兩層樓的屋簷、還有一個大大的愛心
+  const nc = ['#ff3ab0', '#3af0ff', '#ffe03a', '#8a5aff'];
+  [[12.4, 4.55, 3.55], [9.4, 8.45, 1.95]].forEach(([w, y, z], i) => { const m = add(g, bgeo(w, 0.18, 0.18), basic(nc[i]), 0, y, z); neon.push(m); for (const s2 of [-1, 1]) { const v = add(g, bgeo(0.18, i ? 3.4 : 4, 0.18), basic(nc[i + 2]), s2 * w / 2, y - (i ? 1.7 : 2), z); neon.push(v); } });
+  const heart = new T.Group(); heart.position.set(0, 9.6, 1.98); g.add(heart);
+  for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2, x = 16 * Math.pow(Math.sin(a), 3) / 18, y = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 18; const m = add(heart, bgeo(0.22, 0.22, 0.1), basic('#ff3ab0'), x, y, 0); neon.push(m); }
+  const sign = M.label('VILLA', { h: 1.2, color: '#3af0ff', stroke: '#13263a' }); sign.position.set(0, 6.0, 3.7); g.add(sign);
+  g.userData.neon = neon;
+  return g;
+};
+// ---------------- 第 4 輪：艾路貓（灰貓戴橡果頭盔）----------------
+M.palico = function () {
+  const g = new T.Group(), c = '#9aa0a8';
+  box(g, 0.5, 0.6, 0.4, c, 0, 0.5, 0); box(g, 0.56, 0.4, 0.46, '#7a5a30', 0, 0.62, 0);
+  const h = new T.Group(); h.position.y = 1.1; g.add(h);
+  box(h, 0.56, 0.48, 0.48, c, 0, 0, 0);
+  for (const s2 of [-1, 1]) { add(h, cgeo(0, 0.12, 0.24, 4), c, s2 * 0.18, 0.32, 0).rotation.y = Math.PI / 4; box(h, 0.08, 0.1, 0.02, '#2a6a2a', s2 * 0.12, 0.02, -0.25); }
+  add(h, cache('acorn', () => new T.SphereGeometry(0.34, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2)), '#8a5a2a', 0, 0.18, 0);
+  box(g, 0.08, 0.4, 0.08, c, 0, 0.6, 0.3).rotation.x = 0.6;
+  box(g, 0.06, 0.6, 0.06, '#c8ccd2', 0.32, 0.6, -0.1);
   return g;
 };
 })();
