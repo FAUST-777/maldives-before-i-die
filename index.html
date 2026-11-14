@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f4c75">
+<title>死前去一趟馬爾地夫</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="creating">
+<!-- 開場動畫：全白 → 慢慢變黑 → 白色 LOGO → 遊戲標題（每次載入都跑，點一下可跳過）；比照天空裂洞物語、殭屍之王 -->
+<div id="splash" aria-hidden="true"><img src="assets/logo_w.png" alt="DOGGOD"><div id="splashTitle"><b>死前去一趟<br>馬爾地夫</b><small>MALDIVES BEFORE I DIE</small></div></div>
+<script>
+(function () {
+  var el = document.getElementById('splash'), done = false;
+  function end() { if (done) return; done = true; el.classList.add('out'); setTimeout(function () { el.remove(); }, 700); }
+  setTimeout(end, 5600);
+  el.addEventListener('click', end);
+})();
+</script>
+<div id="app">
+  <div id="view"></div>
+  <div id="fx"></div>
+  <div id="hudL">
+    <button id="pname" class="pname" title="支持作者"></button>
+    <div id="clock"></div>
+    <div class="bar hp" id="bHp"><i></i><span></span></div>
+    <button class="bar food" id="bFood" data-eatbest><i></i><span></span></button>
+    <button class="bar water" id="bWater" data-drinkbest><i></i><span></span></button>
+    <div class="bar boat" id="bBoat"><i></i><span></span></div>
+  </div>
+  <div id="hudR">
+    <div class="ibtns"><button id="btnMap" class="ibtn" title="地圖">🗺</button><button id="btnSet" class="ibtn" title="設定">⚙</button></div>
+    <canvas id="mini"></canvas>
+    <div id="compass"></div>
+  </div>
+  <div id="toast"></div>
+  <div id="quest" hidden></div>
+  <div id="fishUI" hidden></div>
+  <div id="placeUI" hidden></div>
+  <div id="actions"></div>
+  <div id="sheet" hidden><div class="shead"><b id="sheetTitle"></b><button class="btn sm" data-closesheet>✕</button></div><div id="sheetBody" class="sbody"></div></div>
+  <div id="create" hidden></div>
+</div>
+<div id="modal" hidden><div class="mbox" id="modalBody"></div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/models.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/game.js"></script>
+<script src="js/bgm.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

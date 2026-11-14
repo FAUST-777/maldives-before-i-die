@@ -1,0 +1,22 @@
+# 死前去一趟馬爾地夫 — 給 Claude 的工作規則
+
+用戶會在不同電腦開發，每台都有自己的 Claude。以下規則每台都要照做。
+
+## 同步
+- **開工前**：`git fetch`，切到 `dev` 並拉到最新（`git checkout dev && git pull`）。
+- **每次改完**：commit 後 push 到 `dev`。
+- **不要直接 push `main`**：用戶說「上版／部署」才把 `dev` 合併進 `main` 並 push。
+
+## 每輪改動
+- 寫進 `DEVELOPMENT_LOG.md`「第 N 輪」：需求原文、做法、驗證。N 接在檔案裡最大的輪數後面。
+- 數值、文字（物品、配方、建築、怪物、劇情、隱藏故事、教學）集中在 `js/data.js`。
+- three.js 用 `vendor/three.min.js`（r159 UMD，免 build、可直接開 `index.html`）；不要改成需要 build 的寫法，除非用戶同意。
+- 不用外部圖片素材，模型用方塊拼、文字用 CanvasTexture；背景音樂在 `js/bgm.js`，全部程式合成、不放音檔。
+- 用無頭瀏覽器（puppeteer，需 `--use-angle=swiftshader --enable-unsafe-swiftshader`）實際載入 `index.html` 驗證，沒有 page error／console error 才算完成。測試截圖存在 repo 外面。
+- 更新完不要主動幫用戶開瀏覽器，給網址或檔案路徑就好。
+
+## 框架（四款遊戲共用的習慣）
+- 右上齒輪設定：背景音樂開關＋音量、存檔匯出／匯入、神秘模式（密碼在 `D.SECRET`）、抖內按鈕（PayPal `D.DONATE_URL`）。
+- 開場：取名 → 紙娃娃 → 選狗 → 劇情；名字顯示在左上角，點名字跳出抖內視窗。
+- 手機＋桌機都要能玩：手機面板從下方拉出、按鈕要大；桌機面板在右側。
+- 目前只有繁體中文。
