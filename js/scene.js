@@ -2,13 +2,14 @@
 window.G = window.G || {};
 (function () {
 const G = window.G, D = G.D, W = G.W, M = G.M, T = THREE;
-const R = G.R = { cam: { yaw: 0.5, pitch: 0.62, dist: 30, tx: 0, ty: 0, tz: 0 }, picks: new Set(), t: 0, night: 0 };
-let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, storm, seabed, clouds;
+const R = G.R = { cam: { yaw: 0.5, pitch: 0.62, dist: 26, tx: 0, ty: 0, tz: 0 }, picks: new Set(), t: 0, night: 0 };
+let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, seabed, clouds;
 const ray = new T.Raycaster(), v2 = new T.Vector2(), tmp = new T.Vector3();
 
 R.init = function (el) {
-  renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // 像素風：用低解析度畫、再用最近鄰放大（CSS image-rendering: pixelated）
+  renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  R.setPix(G.settings && G.settings.pix);
   el.appendChild(renderer.domElement);
   R.canvas = renderer.domElement;
   scene = new T.Scene(); R.scene = scene;
@@ -50,15 +51,15 @@ R.init = function (el) {
   const ng = new T.BufferGeometry(); ng.setAttribute('position', new T.BufferAttribute(np, 3));
   snow = new T.Points(ng, new T.PointsMaterial({ color: '#ffffff', size: 0.2, transparent: true, opacity: 0.85 })); snow.visible = false; snow.frustumCulled = false; scene.add(snow);
   // 馬爾地夫：淺海（透出來是湖水綠）＋外圍暴風帶
-  seabed = new T.Mesh(new T.CircleGeometry(W.STORM_R - 20, 40), new T.MeshLambertMaterial({ color: '#f3e3b0' }));
+  seabed = new T.Mesh(new T.CircleGeometry(420, 40), new T.MeshLambertMaterial({ color: '#f3e3b0' }));
   seabed.rotation.x = -Math.PI / 2; seabed.position.set(W.MAL.x, -2.6, W.MAL.z); scene.add(seabed);
-  storm = new T.Group(); storm.position.set(W.MAL.x, 0, W.MAL.z); scene.add(storm);
-  for (let k = 0; k < 2; k++) {
-    const m = new T.Mesh(new T.CylinderGeometry(W.STORM_R + k * 18, W.STORM_R + k * 18, 140, 48, 1, true), new T.MeshBasicMaterial({ color: k ? '#2a2e36' : '#3a404a', transparent: true, opacity: 0.38, side: T.DoubleSide, depthWrite: false }));
-    m.position.y = 60; storm.add(m);
-  }
+  R.sel = M.selRing(); R.sel.visible = false; scene.add(R.sel);
   R.resize(); window.addEventListener('resize', R.resize);
   controls(renderer.domElement);
+};
+R.setPix = function (px) {
+  R.pix = px || (Math.min(window.innerWidth, window.innerHeight) < 600 ? 2 : 3);
+  if (renderer) { renderer.setPixelRatio(1 / R.pix); if (camera) R.resize(); }
 };
 R.resize = function () {
   const el = renderer.domElement.parentElement, w = el.clientWidth || window.innerWidth, h = el.clientHeight || window.innerHeight;
@@ -103,8 +104,7 @@ R.setEnv = function (hour, wk, nearStorm, lagoon = 0) {
   clouds.children.forEach((c, i) => { c.visible = i < (wk === 'sun' ? 8 : 26); });
   W.waveAmp = 1 + st * 0.9;
   stars.position.set(c.tx, 0, c.tz);
-  storm.visible = Math.hypot(c.tx - W.MAL.x, c.tz - W.MAL.z) < 1100;
-  seabed.visible = storm.visible;
+  seabed.visible = Math.hypot(c.tx - W.MAL.x, c.tz - W.MAL.z) < 1100;
 };
 
 // ---------------- 每幀更新 ----------------
@@ -140,17 +140,47 @@ R.frame = function (dt, flash) {
     for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * 3.5; a[i] += Math.sin(t + i) * dt * 0.6; if (a[i + 1] < -1) a[i + 1] += 60; }
     snow.geometry.attributes.position.needsUpdate = true;
   }
-  if (storm.visible) storm.rotation.y += dt * 0.05;
+  // 選取圈
+  if (R.selTarget) { const p = R.selTarget(); if (p) { R.sel.visible = true; R.sel.position.set(p.x, p.y + 0.05, p.z); const k = p.r * (1 + Math.sin(R.t * 6) * 0.08); R.sel.scale.set(k, 1, k); R.sel.rotation.y += dt * 1.5; } else R.sel.visible = false; }
+  else if (R.sel) R.sel.visible = false;
   amb.intensity += flash || 0;
   // 血條面向鏡頭
   R.bars.forEach(b => { if (b.parent) b.quaternion.copy(camera.quaternion); });
   // 特效
   for (let i = R.fx.length - 1; i >= 0; i--) { const f = R.fx[i]; f.t -= dt; if (f.upd) f.upd(dt, f); if (f.t <= 0) { scene.remove(f.o); R.fx.splice(i, 1); } }
   floatTexts(dt);
+  // 開場畫面：面板蓋住下半部（手機）或右邊（桌機）→ 把畫面往上／往左挪，人物不會被擋住
+  const cw = renderer.domElement.clientWidth, ch = renderer.domElement.clientHeight;
+  if (R.shift) camera.setViewOffset(cw, ch, R.shift.x * cw, R.shift.y * ch, cw, ch); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
   renderer.render(scene, camera);
 };
 R.bars = new Set();
 R.fx = [];
+
+// ---------------- 看板 sprite（人物、狗、貓）----------------
+// sheet：{ canvas, total, fw, fh }，h＝世界高度，foot＝腳底在格子裡的高度比例
+R.sprite = function (sheet, h, foot) {
+  const tex = new T.CanvasTexture(sheet.canvas);
+  tex.magFilter = T.NearestFilter; tex.minFilter = T.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = T.SRGBColorSpace;
+  const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, alphaTest: 0.5, transparent: false }));
+  spr.center.set(0.5, 1 - foot); spr.scale.set(h * sheet.fw / sheet.fh, h, 1);
+  const g = new T.Group(); g.add(spr);
+  const sh = new T.Mesh(new T.CircleGeometry(h * 0.18, 12), M.basic('#000', { transparent: true, opacity: 0.28, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.04; sh.scale.set(1.5, 1, 1); g.add(sh);
+  const o = { g, spr, tex, sheet, frame: -1, flip: false };
+  o.setFrame = (i, flip) => {
+    if (o.frame === i && o.flip === flip) return; o.frame = i; o.flip = flip;
+    tex.repeat.x = (flip ? -1 : 1) / sheet.total; tex.offset.x = (flip ? i + 1 : i) / sheet.total;
+  };
+  o.setFrame(0, false);
+  o.dispose = () => { tex.dispose(); spr.material.dispose(); };
+  return o;
+};
+// 世界方向 (dx,dz) 在畫面上是往左還是往右（sprite 面向右，往左就翻過來）
+R.facingLeft = function (dx, dz) {
+  const rx = Math.cos(R.cam.yaw), rz = -Math.sin(R.cam.yaw);   // 鏡頭的右方向
+  return dx * rx + dz * rz < 0;
+};
 
 // ---------------- 島嶼建模 ----------------
 const TYPE_COL = { palm: ['#ecd9a0', '#6cb64f'], forest: ['#d9c690', '#3f8f3f'], rock: ['#c9bfa8', '#8a8a80'], snow: ['#d8d4c8', '#f2f6fa'], maldives: ['#fff3d6', '#7ccf5a'] };
@@ -201,6 +231,43 @@ R.burst = function (p, color, n = 8, spd = 5) {
   }
 };
 R.splash = p => R.burst(new T.Vector3(p.x, 0.3, p.z), '#e8f6ff', 10, 6);
+// 摸狗：愛心飄上去
+R.hearts = function (p) {
+  for (let i = 0; i < 6; i++) {
+    const m = M.label('❤', { h: 0.6, color: '#ff5a8a', stroke: '#7a1030' }); m.position.set(p.x + (Math.random() - 0.5) * 1.2, p.y + 1.2 + Math.random() * 0.5, p.z + (Math.random() - 0.5) * 1.2);
+    R.scene.add(m); const v = 1 + Math.random();
+    R.fx.push({ o: m, t: 1.4 + Math.random() * 0.4, upd: (dt, f) => { m.position.y += v * dt; m.material.opacity = Math.min(1, f.t); } });
+  }
+};
+// 海豚：三隻在船旁邊跳出水面
+R.dolphins = function (p) {
+  for (let i = 0; i < 3; i++) {
+    const g = new T.Group(); M.box(g, 0.5, 0.5, 1.8, '#7f93a8', 0, 0, 0); M.box(g, 0.1, 0.5, 0.4, '#6f8398', 0, 0.4, 0.1); M.box(g, 0.6, 0.1, 0.3, '#6f8398', 0, 0, 0.95); M.box(g, 0.2, 0.2, 0.5, '#9fb0c0', 0, -0.05, -1.1);
+    const a = Math.random() * 6.28, x0 = p.x + Math.cos(a) * 3 * i, z0 = p.z + Math.sin(a) * 3 * i, dir = Math.random() * 6.28;
+    g.rotation.y = dir; R.scene.add(g); let t = -i * 0.5;
+    R.fx.push({ o: g, t: 4.2, upd: dt => {
+      t += dt; const k = ((t % 1.4) + 1.4) % 1.4 / 1.4, hop = Math.sin(k * Math.PI);
+      g.visible = t > 0; g.position.set(x0 - Math.sin(dir) * t * 6, -0.8 + hop * 2.6, z0 - Math.cos(dir) * t * 6); g.rotation.x = (k - 0.5) * 1.6;
+      if (k < 0.04 || k > 0.96) R.splash({ x: g.position.x, z: g.position.z });
+    } });
+  }
+};
+// 彩虹：雨停後出現在天邊
+let rainbowG = null;
+R.rainbow = function (a) {
+  if (!rainbowG) {
+    rainbowG = new T.Group();
+    ['#ff4040', '#ff9a3a', '#ffe14a', '#4cd964', '#3fa8ff', '#8a5cf6'].forEach((c, i) => {
+      const m = new T.Mesh(new T.TorusGeometry(160 - i * 5, 2.5, 4, 40, Math.PI), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+      rainbowG.add(m);
+    });
+    R.scene.add(rainbowG);
+  }
+  rainbowG.visible = a > 0.01;
+  if (!rainbowG.visible) return;
+  rainbowG.position.set(R.cam.tx - Math.sin(R.cam.yaw) * 280, -20, R.cam.tz - Math.cos(R.cam.yaw) * 280); rainbowG.rotation.y = R.cam.yaw;
+  rainbowG.children.forEach(m => { m.material.opacity = 0.45 * a; });
+};
 // 投射物：從 a 飛到 b，到了呼叫 hit
 R.shot = function (a, b, kind, hit) {
   const col = { cannon: '#222', harpoon: '#c8ccd2', missile: '#f2f2f2' }[kind] || '#fff';
@@ -243,8 +310,8 @@ R.pick = function (cx, cy) {
   ray.setFromCamera(v2, camera);
   const hits = ray.intersectObjects([...R.picks], true);
   for (const h of hits) {
-    if (h.object.isSprite) continue;
-    let o = h.object; while (o && !o.userData.pick) o = o.parent;
+    let o = h.object;
+    if (o.isSprite && !o.userData.pick && !(o.parent && o.parent.userData.pick)) continue; while (o && !o.userData.pick) o = o.parent;
     if (o) {
       // 打到島的地面但點在海上（遠處斜射）→ 當作海
       if (o.userData.pick.kind === 'ground' && h.point.y < 0.2) break;
@@ -256,11 +323,20 @@ R.pick = function (cx, cy) {
   return null;
 };
 
+R.pickGround = function (cx, cy, isl) {
+  const rc = renderer.domElement.getBoundingClientRect();
+  v2.set((cx - rc.left) / rc.width * 2 - 1, -(cy - rc.top) / rc.height * 2 + 1);
+  ray.setFromCamera(v2, camera);
+  const r = ray.ray, y = W.GRASS_Y; if (r.direction.y > -0.005) return null;
+  const t = (y - r.origin.y) / r.direction.y; return r.origin.clone().addScaledVector(r.direction, t);
+};
 // ---------------- 鏡頭操作：拖曳轉、雙指／滾輪縮放、點一下 ----------------
 function controls(el) {
   const ptrs = new Map(); let pinch = 0, multi = false;
+  let drag = false;
   el.addEventListener('pointerdown', e => {
     el.setPointerCapture(e.pointerId);
+    if (ptrs.size === 0 && R.dragTest && R.dragTest(e.clientX, e.clientY)) drag = true;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false });
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); multi = true; }
     if (ptrs.size === 1) multi = false;
@@ -269,6 +345,7 @@ function controls(el) {
     const p = ptrs.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (Math.hypot(p.x - p.sx, p.y - p.sy) > 9) p.moved = true;
+    if (drag && ptrs.size === 1) { if (R.dragMove) R.dragMove(e.clientX, e.clientY); return; }
     if (ptrs.size === 1 && p.moved && !R.lockCam) {
       R.cam.yaw -= dx * 0.006; R.cam.pitch = Math.max(0.12, Math.min(1.4, R.cam.pitch + dy * 0.005));
     } else if (ptrs.size === 2) {
@@ -280,6 +357,7 @@ function controls(el) {
   const up = e => {
     const p = ptrs.get(e.pointerId); if (!p) return;
     ptrs.delete(e.pointerId);
+    if (drag) { drag = ptrs.size > 0; if (p.moved) return; }
     if (!p.moved && !multi && ptrs.size === 0 && R.onTap) R.onTap(e.clientX, e.clientY);
     if (ptrs.size < 2) pinch = 0;
   };

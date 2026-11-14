@@ -1,5 +1,6 @@
 // 世界：固定種子產生的群島（每個玩家都一樣）、島的形狀、地面高度、海浪
-//   座標：x 東西、z 南北（-z＝北），海平面 y=0。起點 (0,0)，馬爾地夫在正北 3200。
+//   座標：x 東西、z 南北（-z＝北），海平面 y=0。起點 (0,0) 在 101 頂樓旁邊。
+//   推進：以起點為圓心分成好幾圈（D.RINGS），每圈邊界要加柴油才能往外開；馬爾地夫在最外圈的正北方。
 window.G = window.G || {};
 (function () {
 const G = window.G, D = G.D;
@@ -11,12 +12,9 @@ G.rng = rng;
 G.pickW = (list, R = Math.random) => { let s = 0; list.forEach(x => { s += x[1]; }); let r = R() * s; for (const x of list) { r -= x[1]; if (r <= 0) return x[0]; } return list[0][0]; };
 G.rint = (a, b, R = Math.random) => a + Math.floor(R() * (b - a + 1));
 
-const W = G.W = { islands: [], MAL: { x: 0, z: -3200 }, STORM_R: 440, SAND_Y: 0.6, GRASS_Y: 1.1, waveAmp: 1 };
+const W = G.W = { islands: [], MAL: { x: 0, z: -D.MAL_DIST }, SAND_Y: 0.6, GRASS_Y: 1.1, waveAmp: 1, T101: { x: -6, z: -32, r: 9 } };
 
-// 海浪：模擬與畫面共用（船跟著浪起伏）
 W.wave = (x, z, t) => W.waveAmp * (0.35 * Math.sin(0.08 * x + t * 1.1) + 0.25 * Math.sin(0.11 * z + t * 0.9) + 0.15 * Math.sin(0.05 * (x + z) + t * 1.7));
-
-// 島的輪廓：半徑隨角度起伏
 W.R = (isl, th) => isl.r * (1 + isl.a[0] * Math.sin(3 * th + isl.p[0]) + isl.a[1] * Math.sin(5 * th + isl.p[1]) + isl.a[2] * Math.sin(8 * th + isl.p[2]));
 W.edge = (isl, x, z) => { const dx = x - isl.x, dz = z - isl.z; return { d: Math.hypot(dx, dz), R: W.R(isl, Math.atan2(dz, dx)) }; };
 W.inside = (isl, x, z, k = 1) => { const e = W.edge(isl, x, z); return e.d < e.R * k; };
@@ -28,25 +26,23 @@ W.clampIn = (isl, x, z, k = 0.9) => {
   const e = W.edge(isl, x, z); if (e.d <= e.R * k) return { x, z };
   const s = e.R * k / e.d; return { x: isl.x + (x - isl.x) * s, z: isl.z + (z - isl.z) * s };
 };
-// 島邊緣往外 off 的點（off 負數＝往內）
 W.shoreToward = (isl, x, z, off) => {
   const th = Math.atan2(z - isl.z, x - isl.x), R = W.R(isl, th) + off;
   return { x: isl.x + Math.cos(th) * R, z: isl.z + Math.sin(th) * R, th };
 };
-W.lvAt = (x, z) => Math.max(1, Math.min(5, 1 + Math.floor(Math.hypot(x, z) / 650)));
-W.islandAt = (x, z, pad = 0) => W.islands.find(i => { const e = W.edge(i, x, z); return e.d < e.R + pad; });
-W.byId = id => W.islands[id];
+W.ringAt = (x, z) => D.ringAt(Math.hypot(x, z));
+W.islandAt = (x, z, pad = 0) => W.islands.find(i => Math.abs(i.x - x) < i.r * 1.4 + pad && Math.abs(i.z - z) < i.r * 1.4 + pad && (() => { const e = W.edge(i, x, z); return e.d < e.R + pad; })());
 
 const KINDS = {
-  palm: [['palm', 4], ['bush', 2], ['rock', 1.5], ['scrap', 1]],
-  forest: [['pine', 4], ['bush', 1.5], ['rock', 1.5], ['scrap', 0.7]],
-  rock: [['rock', 4], ['scrap', 2], ['bush', 1], ['pine', 0.6]],
-  snow: [['pine', 3], ['rock', 3], ['scrap', 1]],
+  palm: [['palm', 4], ['bush', 2], ['rock', 1.5], ['scrap', 1.2]],
+  forest: [['pine', 4], ['bush', 1.5], ['rock', 1.5], ['scrap', 1]],
+  rock: [['rock', 4], ['scrap', 2.2], ['bush', 1], ['pine', 0.6]],
+  snow: [['pine', 3], ['rock', 3], ['scrap', 1.2]],
   maldives: [['palm', 5], ['bush', 1]],
 };
-
 function makeIsland(x, z, r, type, R) {
-  const isl = { id: W.islands.length, x, z, r, type, a: [0.06 + R() * 0.1, 0.03 + R() * 0.06, 0.02 + R() * 0.03], p: [R() * 6.28, R() * 6.28, R() * 6.28], lv: W.lvAt(x, z), nodes: [], mons: [], ruin: null };
+  const isl = { id: W.islands.length, x, z, r, type, a: [0.06 + R() * 0.1, 0.03 + R() * 0.06, 0.02 + R() * 0.03], p: [R() * 6.28, R() * 6.28, R() * 6.28], nodes: [], mons: [], ruin: null, diesel: null };
+  isl.ring = D.ringAt(Math.hypot(x, z)); isl.lv = isl.ring;
   W.islands.push(isl);
   return isl;
 }
@@ -55,7 +51,6 @@ function freeSpot(isl, R, maxK, minGap) {
     const th = R() * 6.283, d = Math.sqrt(R()) * maxK, rr = W.R(isl, th) * d;
     const x = isl.x + Math.cos(th) * rr, z = isl.z + Math.sin(th) * rr;
     if (isl.nodes.some(o => Math.hypot(o.x - x, o.z - z) < minGap)) continue;
-    if (isl.ruin && Math.hypot(isl.ruin.x - x, isl.ruin.z - z) < 7) continue;
     return { x, z };
   }
   return null;
@@ -69,48 +64,56 @@ function fillNodes(isl, R, n) {
 function fillMons(isl, R, n, pool) {
   for (let i = 0; i < n; i++) {
     const th = R() * 6.283, d = 0.2 + R() * 0.45, rr = W.R(isl, th) * d;
-    isl.mons.push({ t: typeof pool === 'string' ? pool : G.pickW(pool, R), x: isl.x + Math.cos(th) * rr, z: isl.z + Math.sin(th) * rr });
+    isl.mons.push({ t: G.pickW(pool, R), x: isl.x + Math.cos(th) * rr, z: isl.z + Math.sin(th) * rr });
   }
+}
+// 在島上清出一塊空地放東西（廢墟、柴油桶）
+function clearSpot(isl, R, k, gap) {
+  const th = R() * 6.28, rr = isl.r * k, p = { x: isl.x + Math.cos(th) * rr, z: isl.z + Math.sin(th) * rr, rot: R() * 6.28 };
+  isl.nodes = isl.nodes.filter(n => Math.hypot(n.x - p.x, n.z - p.z) > gap);
+  isl.mons = isl.mons.filter(m => Math.hypot(m.x - p.x, m.z - p.z) > gap - 2);
+  return p;
 }
 
 W.gen = function () {
   W.islands = [];
-  const R = rng(20491111);
-  // 0 號：新手島（船長教學用，只有兩隻小螃蟹）
-  const st = makeIsland(46, -84, 30, 'palm', R); st.lv = 1; st.starter = true;
+  const R = rng(20491114), maxD = D.MAL_DIST + 350;
+  // 0 號：101 旁邊的新手島（只有兩隻小螃蟹）
+  const st = makeIsland(52, -78, 30, 'palm', R); st.starter = true;
   fillNodes(st, R, 20);
-  // 確保新手島資源齊全
-  ['palm', 'palm', 'pine', 'rock', 'rock', 'bush', 'bush', 'scrap'].forEach((k, i) => { if (st.nodes[i]) st.nodes[i].k = k; });
+  ['palm', 'palm', 'pine', 'rock', 'rock', 'bush', 'bush', 'scrap', 'scrap'].forEach((k, i) => { if (st.nodes[i]) st.nodes[i].k = k; });
   st.mons.push({ t: 'crab', x: st.x + 14, z: st.z - 10 }, { t: 'crab', x: st.x + 10, z: st.z - 15 });
-  // 其他島
-  let tries = 0;
-  while (W.islands.length < 52 && tries++ < 4000) {
-    const x = -1500 + R() * 3000, z = -3050 + R() * 3600, r = 18 + R() * 24;
-    if (Math.hypot(x, z) < 130) continue;
-    if (Math.hypot(x - W.MAL.x, z - W.MAL.z) < W.STORM_R + 90) continue;
-    if (W.islands.some(o => Math.hypot(o.x - x, o.z - z) < 150 + o.r + r)) continue;
-    const t = R(), type = z < -1800 && t < 0.3 ? 'snow' : t < 0.5 ? 'palm' : t < 0.78 ? 'forest' : 'rock';
-    const isl = makeIsland(x, z, r, type, R);
-    fillNodes(isl, R, Math.round(r * 0.55));
-    fillMons(isl, R, 1 + Math.floor(isl.lv * 1.3 + R() * 2), D.MON_POOL[isl.lv]);
+  // 每一圈各自撒島（內圈面積小，數量照圈指定，島距也小一點）
+  const edges = [140].concat(D.RINGS, [maxD]), WANT = [9, 15, 18, 20, 18];
+  for (let ring = 1; ring <= D.RING_COUNT; ring++) {
+    const r0 = edges[ring - 1], r1 = edges[ring], want = WANT[Math.min(ring, WANT.length) - 1], gap = ring === 1 ? 110 : 140;
+    let n = 0, tries = 0;
+    while (n < want && tries++ < 6000) {
+      const a = R() * Math.PI * 2, d = Math.sqrt(r0 * r0 + R() * (r1 * r1 - r0 * r0)), x = Math.cos(a) * d, z = Math.sin(a) * d, r = 18 + R() * 24;
+      if (Math.hypot(x - W.MAL.x, z - W.MAL.z) < 360) continue;
+      if (Math.hypot(x - W.T101.x, z - W.T101.z) < 110) continue;
+      if (D.RINGS.some(rb => Math.abs(d - rb) < r + 25)) continue;   // 島不要壓在圈圈邊界上
+      if (W.islands.some(o => Math.hypot(o.x - x, o.z - z) < gap + o.r + r)) continue;
+      const t = R(), type = ring >= 4 && t < 0.25 ? 'snow' : t < 0.5 ? 'palm' : t < 0.78 ? 'forest' : 'rock';
+      const isl = makeIsland(x, z, r, type, R);
+      fillNodes(isl, R, Math.round(r * 0.55));
+      fillMons(isl, R, 1 + Math.floor(isl.lv * 1.3 + R() * 2), D.MON_POOL[Math.min(5, isl.lv)]);
+      n++;
+    }
   }
-  // 隱藏故事：由近到遠分給 10 座島
-  const far = W.islands.filter(i => !i.starter).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
-  D.LORE.forEach((lo, k) => {
-    const isl = far[Math.min(far.length - 1, Math.round(k * (far.length - 1) / (D.LORE.length - 1) * 0.92))];
-    const th = R() * 6.28, rr = isl.r * 0.18;
-    isl.ruin = { lore: k, kind: lo.ruin, x: isl.x + Math.cos(th) * rr, z: isl.z + Math.sin(th) * rr, rot: R() * 6.28 };
-    isl.nodes = isl.nodes.filter(n => Math.hypot(n.x - isl.ruin.x, n.z - isl.ruin.z) > 7);
-    isl.mons = isl.mons.filter(m => Math.hypot(m.x - isl.ruin.x, m.z - isl.ruin.z) > 5);
-  });
+  // 每圈：2 篇隱藏故事＋柴油桶（最後一圈沒有柴油）
+  for (let ring = 1; ring <= D.RING_COUNT; ring++) {
+    const list = W.islands.filter(i => !i.starter && i.ring === ring).sort((a, b) => R() - 0.5);
+    const lore = D.LORE.map((l, k) => k).filter(k => Math.floor(k / 2) + 1 === Math.min(ring, 5) && ring <= 5);
+    lore.forEach(k => { const isl = list.find(i => !i.ruin); if (!isl) return; const p = clearSpot(isl, R, 0.18, 7); isl.ruin = Object.assign(p, { lore: k, kind: D.LORE[k].ruin }); });
+    if (ring < D.RING_COUNT) for (let k = 0; k < D.DIESEL_PER_RING; k++) { const isl = list.find(i => !i.ruin && !i.diesel); if (!isl) break; isl.diesel = clearSpot(isl, R, 0.3, 4); }
+  }
   // 馬爾地夫：主島＋五座小島（沒有怪物）
-  const mal = makeIsland(W.MAL.x, W.MAL.z, 62, 'maldives', R); mal.goal = true; mal.lv = 5; mal.a = [0.05, 0.03, 0.02];
-  fillNodes(mal, R, 26);
-  mal.nodes = mal.nodes.filter(n => Math.hypot(n.x - mal.x, n.z - mal.z) > 16);
+  const mal = makeIsland(W.MAL.x, W.MAL.z, 62, 'maldives', R); mal.goal = true; mal.a = [0.05, 0.03, 0.02];
+  fillNodes(mal, R, 26); mal.nodes = mal.nodes.filter(n => Math.hypot(n.x - mal.x, n.z - mal.z) > 16);
   for (let k = 0; k < 5; k++) {
     const th = k / 5 * Math.PI * 2 + 0.4, d = 150 + R() * 40;
-    const s = makeIsland(W.MAL.x + Math.cos(th) * d, W.MAL.z + Math.sin(th) * d, 14 + R() * 6, 'maldives', R); s.lv = 5;
-    fillNodes(s, R, 7);
+    fillNodes(makeIsland(W.MAL.x + Math.cos(th) * d, W.MAL.z + Math.sin(th) * d, 14 + R() * 6, 'maldives', R), R, 7);
   }
   W.MAL_ID = mal.id;
 };

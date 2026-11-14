@@ -47,128 +47,7 @@ M.bar = function (w = 1.6, col = '#ff4d4d') {
   return g;
 };
 
-// ---------------- 主角（紙娃娃）----------------
-M.person = function (S) {
-  const L = D.LOOK, lk = S.look || {}, g = new T.Group(), fem = S.gender === 'f';
-  const skin = L.skin[lk.skin || 0], hc = L.hairCol[lk.hairCol || 0], shirt = L.shirt[lk.shirt || 0], pants = L.pants[lk.pants || 0];
-  const legs = [], arms = [];
-  for (const s of [-1, 1]) {
-    const pv = new T.Group(); pv.position.set(s * 0.15, 0.8, 0); g.add(pv); legs.push(pv);
-    box(pv, 0.22, 0.42, 0.24, pants, 0, -0.2, 0);
-    box(pv, 0.2, 0.36, 0.22, fem ? skin : pants, 0, -0.58, 0);
-    box(pv, 0.24, 0.1, 0.32, '#3a2a20', 0, -0.76, -0.04);
-  }
-  const tw = fem ? 0.5 : 0.6;
-  box(g, tw, 0.68, 0.32, shirt, 0, 1.16, 0);
-  if (fem) box(g, 0.56, 0.26, 0.38, pants, 0, 0.8, 0);   // 裙子
-  box(g, tw + 0.02, 0.08, 0.34, '#5a3a22', 0, 0.86, 0);  // 皮帶
-  for (const s of [-1, 1]) {
-    const pv = new T.Group(); pv.position.set(s * (tw / 2 + 0.1), 1.44, 0); g.add(pv); arms.push(pv);
-    box(pv, 0.18, 0.28, 0.2, shirt, 0, -0.12, 0);
-    box(pv, 0.15, 0.4, 0.17, skin, 0, -0.44, 0);
-  }
-  const head = new T.Group(); head.position.y = 1.78; g.add(head);
-  box(head, 0.5, 0.5, 0.48, skin, 0, 0, 0);
-  for (const s of [-1, 1]) {
-    box(head, 0.07, 0.1, 0.02, '#1d1d1d', s * 0.11, 0.02, -0.245);
-    if (fem) box(head, 0.1, 0.03, 0.02, '#1d1d1d', s * 0.12, 0.09, -0.246);
-    box(head, 0.08, 0.04, 0.02, '#f2a0a0', s * 0.17, -0.08, -0.243);
-  }
-  box(head, 0.12, 0.03, 0.02, '#8a3a2a', 0, -0.13, -0.245);
-  const hs = lk.hair || 0;
-  if (hs !== 4) {
-    box(head, 0.54, 0.14, 0.52, hc, 0, 0.27, 0);
-    box(head, 0.54, 0.34, 0.1, hc, 0, 0.1, 0.22);
-    box(head, 0.54, 0.1, 0.1, hc, 0, 0.2, -0.22);
-  }
-  if (hs === 1) { box(head, 0.56, 0.62, 0.12, hc, 0, -0.12, 0.25); for (const s of [-1, 1]) box(head, 0.06, 0.5, 0.36, hc, s * 0.27, -0.05, 0.06); }
-  if (hs === 2) { box(head, 0.16, 0.16, 0.16, hc, 0, 0.2, 0.32); box(head, 0.13, 0.5, 0.13, hc, 0, -0.12, 0.36); }
-  if (hs === 3) for (let k = 0; k < 5; k++) { const sp = box(head, 0.12, 0.26, 0.12, hc, -0.2 + k * 0.1, 0.4, (k % 2) * 0.1 - 0.05); sp.rotation.z = (k - 2) * 0.25; }
-  if (hs === 4) box(head, 0.12, 0.06, 0.02, '#ffffff', 0.12, 0.2, -0.24);
-  // 武器（裝備時才顯示）
-  const hand = new T.Group(); hand.position.set(0, -0.62, -0.05); arms[1].add(hand);
-  const w = S.gear && S.gear.weapon;
-  if (w === 'stick') box(hand, 0.08, 0.08, 0.9, '#8a5a2b', 0, 0, -0.35);
-  if (w === 'spear') { box(hand, 0.06, 0.06, 1.6, '#8a5a2b', 0, 0, -0.5); add(hand, cgeo(0, 0.08, 0.3, 4), '#9aa0a6', 0, 0, -1.4).rotation.x = -Math.PI / 2; }
-  if (w === 'machete') { box(hand, 0.07, 0.1, 0.25, '#2a2a2a', 0, 0, -0.08); box(hand, 0.03, 0.16, 0.75, '#c8ccd2', 0, 0.02, -0.55); }
-  if (w === 'sharkblade') { box(hand, 0.08, 0.12, 0.28, '#3a2a1a', 0, 0, -0.08); box(hand, 0.04, 0.26, 1.0, '#dfe6ee', 0, 0.04, -0.7); for (let k = 0; k < 5; k++) box(hand, 0.05, 0.08, 0.08, '#fffbe8', 0, 0.2, -0.35 - k * 0.15); }
-  const a = S.gear && S.gear.armor;
-  if (a === 'fibercoat') box(g, tw + 0.06, 0.5, 0.36, '#8aa05a', 0, 1.2, 0);
-  if (a === 'shellarmor') { box(g, tw + 0.08, 0.52, 0.38, '#c8432b', 0, 1.22, 0); box(g, tw + 0.1, 0.1, 0.4, '#8a2a1a', 0, 1.36, 0); }
-  return { g, legs, arms, head, phase: 0 };
-};
-M.animPerson = function (m, t, moving, atk) {
-  const s = moving ? Math.sin(t * 11) * 0.6 : 0;
-  m.legs[0].rotation.x = s; m.legs[1].rotation.x = -s;
-  m.arms[0].rotation.x = -s * 0.8;
-  m.arms[1].rotation.x = atk > 0 ? -2.2 + (1 - atk) * 2.4 : s * 0.8;
-};
-
-// ---------------- 狗狗 ----------------
-M.dog = function (d) {
-  const B = D.BREEDS[d.breed] || D.BREEDS.shiba, C = B.coats[d.coat] || B.coats[0], L = B.leg;
-  const g = new T.Group(), body = new T.Group(); body.scale.setScalar(B.size * 0.85); g.add(body);
-  const legs = [];
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], k) => {
-    const pv = new T.Group(); pv.position.set(sx * 0.13, L, sz * 0.27); body.add(pv); legs.push(pv);
-    box(pv, 0.12, L, 0.12, C.c && k < 2 ? C.c : C.a, 0, -L / 2, 0);
-    box(pv, 0.13, 0.06, 0.15, C.b, 0, -L + 0.03, -0.01);
-  });
-  box(body, 0.36, 0.34, 0.78, C.a, 0, L + 0.15, 0);
-  box(body, 0.3, 0.08, 0.62, C.b, 0, L - 0.03, -0.02);
-  if (C.spots) { const R = G.rng(7); for (let k = 0; k < 12; k++) box(body, 0.08, 0.08, 0.08, C.spots, (R() < 0.5 ? -1 : 1) * 0.17, L + 0.05 + R() * 0.25, -0.35 + R() * 0.7); }
-  if (C.stripe) for (let k = 0; k < 5; k++) box(body, 0.38, 0.05, 0.05, C.stripe, 0, L + 0.25, -0.3 + k * 0.15);
-  const head = new T.Group(); head.position.set(0, L + 0.42, -0.45); body.add(head);
-  box(head, 0.34, 0.32, 0.32, C.a, 0, 0, 0);
-  box(head, 0.18, 0.13, 0.18, C.b, 0, -0.07, -0.22);
-  box(head, 0.07, 0.06, 0.04, '#111', 0, -0.03, -0.32);
-  for (const s of [-1, 1]) {
-    box(head, 0.06, 0.06, 0.02, '#111', s * 0.09, 0.05, -0.165);
-    if (C.c) box(head, 0.08, 0.08, 0.02, C.c, s * 0.12, -0.04, -0.163);
-    if (B.ears === 'up') { const e = box(head, 0.1, 0.16, 0.06, C.a, s * 0.11, 0.22, 0.04); e.rotation.z = -s * 0.15; }
-    if (B.ears === 'big') { const e = box(head, 0.14, 0.24, 0.06, C.a, s * 0.13, 0.25, 0.04); e.rotation.z = -s * 0.3; }
-    if (B.ears === 'flop') box(head, 0.07, 0.22, 0.16, C.a, s * 0.2, -0.02, 0.02);
-  }
-  if (d.breed === 'husky') box(head, 0.2, 0.12, 0.02, C.b, 0, 0.0, -0.163);
-  const tail = new T.Group(); tail.position.set(0, L + 0.28, 0.4); body.add(tail);
-  if (B.tail === 'curl') { box(tail, 0.1, 0.24, 0.1, C.a, 0, 0.12, 0); box(tail, 0.1, 0.1, 0.18, C.b, 0, 0.26, -0.06); }
-  if (B.tail === 'long') { const t = box(tail, 0.08, 0.08, 0.42, C.a, 0, 0.08, 0.18); t.rotation.x = 0.5; }
-  if (B.tail === 'stub') box(tail, 0.1, 0.1, 0.08, C.a, 0, 0, 0.02);
-  return { g, legs, tail, head };
-};
-M.animDog = function (m, t, moving) {
-  const s = moving ? Math.sin(t * 14) * 0.7 : 0;
-  m.legs[0].rotation.x = s; m.legs[3].rotation.x = s; m.legs[1].rotation.x = -s; m.legs[2].rotation.x = -s;
-  m.tail.rotation.y = Math.sin(t * (moving ? 18 : 9)) * 0.5;
-};
-
-// ---------------- 船長貓 ----------------
-M.cat = function () {
-  const g = new T.Group(), O = '#e88a2e', W2 = '#fff6e6', S2 = '#b85e18';
-  box(g, 0.34, 0.3, 0.46, O, 0, 0.17, 0.04);
-  box(g, 0.26, 0.24, 0.06, W2, 0, 0.2, -0.2);
-  for (const s of [-1, 1]) box(g, 0.1, 0.1, 0.14, W2, s * 0.1, 0.05, -0.2);
-  for (let k = 0; k < 3; k++) box(g, 0.36, 0.04, 0.05, S2, 0, 0.28, -0.05 + k * 0.12);
-  const head = new T.Group(); head.position.set(0, 0.46, -0.1); g.add(head);
-  box(head, 0.3, 0.26, 0.26, O, 0, 0, 0);
-  box(head, 0.14, 0.08, 0.04, W2, 0, -0.06, -0.14);
-  for (const s of [-1, 1]) {
-    const e = add(head, cgeo(0, 0.07, 0.12, 4), O, s * 0.09, 0.17, 0.02); e.rotation.y = Math.PI / 4;
-    box(head, 0.05, 0.06, 0.02, '#2a6a2a', s * 0.07, 0.03, -0.135);
-    box(head, 0.12, 0.012, 0.01, '#fff', s * 0.13, -0.05, -0.14);
-  }
-  box(head, 0.04, 0.03, 0.02, '#e86a7a', 0, -0.03, -0.15);
-  // 船長帽
-  box(head, 0.36, 0.04, 0.34, '#1d2b4a', 0, 0.17, 0);
-  box(head, 0.3, 0.1, 0.28, '#f4f4f4', 0, 0.23, 0.01);
-  box(head, 0.22, 0.03, 0.08, '#1d2b4a', 0, 0.17, -0.2);
-  box(head, 0.06, 0.06, 0.02, '#f2c14e', 0, 0.22, -0.14);
-  const tail = new T.Group(); tail.position.set(0, 0.12, 0.26); g.add(tail);
-  box(tail, 0.07, 0.07, 0.3, O, 0, 0, 0.12); box(tail, 0.07, 0.25, 0.07, S2, 0, 0.12, 0.26);
-  return { g, head, tail };
-};
-
-// ---------------- 船 ----------------
+// ---------------- 船（7 個部位 × 5 款外觀，參考天空裂洞物語的飛空艇紙娃娃）----------------
 let hullShape = null;
 function boatShape() {
   if (hullShape) return hullShape;
@@ -176,55 +55,74 @@ function boatShape() {
   s.moveTo(-1.6, -4); s.lineTo(1.6, -4); s.lineTo(1.75, 1.2); s.quadraticCurveTo(1.45, 3.6, 0, 4.9); s.quadraticCurveTo(-1.45, 3.6, -1.75, 1.2); s.lineTo(-1.6, -4);
   return (hullShape = s);
 }
-M.boat = function (b) {
-  const g = new T.Group(), hullC = ['#7a5230', '#8f6a3a', '#7b8794', '#3c434e'][b.hull - 1] || '#7a5230';
-  const hull = new T.Mesh(cache('hull', () => { const ge = new T.ExtrudeGeometry(boatShape(), { depth: 1.5, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 1 }); ge.rotateX(-Math.PI / 2); return ge; }), mat(hullC));
+const glow = c => basic(c);
+M.boat = function (ship) {
+  const g = new T.Group(), L = ship.lv, K = ship.look, ST = D.SHIP_STYLES, sty = k => ST[K[k] || 0] || ST[0];
+  const H = sty('hull');
+  // 船體
+  const hull = new T.Mesh(cache('hull', () => { const ge = new T.ExtrudeGeometry(boatShape(), { depth: 1.5, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 1 }); ge.rotateX(-Math.PI / 2); return ge; }), mat(H.hull));
   hull.position.y = -0.85; g.add(hull);
-  const deck = new T.Mesh(cache('deck', () => { const ge = new T.ShapeGeometry(boatShape()); ge.rotateX(-Math.PI / 2); ge.scale(0.92, 1, 0.92); return ge; }), mat(b.hull >= 3 ? '#a3a9b0' : '#c89a5e'));
+  const deck = new T.Mesh(cache('deck', () => { const ge = new T.ShapeGeometry(boatShape()); ge.rotateX(-Math.PI / 2); ge.scale(0.92, 1, 0.92); return ge; }), mat(H.deck));
   deck.position.y = 0.86; g.add(deck);
-  if (b.hull >= 2) for (const s of [-1, 1]) box(g, 0.08, 0.3, 6.6, b.hull >= 3 ? '#555c66' : '#5a3a20', s * 1.72, 0.9, -0.3);
-  if (b.hull >= 3) for (const s of [-1, 1]) box(g, 0.06, 0.18, 7.4, '#c0392b', s * 1.82, 0.25, -0.2);
-  if (b.hull === 1) for (let k = 0; k < 3; k++) box(g, 0.5, 0.4, 0.04, '#5e3d22', (k - 1) * 1.1, 0.2, 4.05);
-  // 船艙
-  box(g, 2.3, 1.5, 1.9, b.hull >= 3 ? '#d7dde3' : '#e9e1cc', 0, 1.6, 2.3);
-  box(g, 2.6, 0.18, 2.2, b.hull >= 3 ? '#2c3e50' : '#9b3b2b', 0, 2.42, 2.3);
-  box(g, 1.6, 0.5, 0.04, '#7fc8f0', 0, 1.85, 1.33);
-  // 舵
-  const wheel = add(g, cache('wheel', () => new T.TorusGeometry(0.32, 0.05, 4, 10)), '#5a3a20', 0, 1.4, 1.2);
-  // 動力
-  if (b.engine <= 2) {
-    const big = b.engine === 2;
-    cyl(g, 0.08, 0.1, big ? 6 : 5, '#5a3a20', 0, big ? 3.8 : 3.3, -0.9);
-    const sail = box(g, big ? 3.2 : 2.4, big ? 3.6 : 2.8, 0.05, big ? '#fbfaf5' : '#e8dfc6', 0, big ? 4.2 : 3.6, -0.86);
-    sail.rotation.x = -0.05;
-    if (!big) { box(g, 0.5, 0.6, 0.06, '#c9b48a', 0.5, 3.2, -0.88); box(g, 0.4, 0.4, 0.06, '#b8a074', -0.6, 4.2, -0.88); }
-    else box(g, 3.22, 0.4, 0.06, '#2e86de', 0, 4.6, -0.88);
-  } else {
-    const n = b.engine === 4 ? 2 : 1;
-    for (let k = 0; k < n; k++) {
-      const x = n === 2 ? (k ? 0.7 : -0.7) : 0;
-      box(g, 0.9, 0.7, 1.0, b.engine === 4 ? '#2f3640' : '#596370', x, 1.15, 4.0);
-      cyl(g, 0.12, 0.14, 1.4, '#222', x, 2.0, 4.2);
-    }
+  for (const s of [-1, 1]) {
+    box(g, 0.1, 0.28, 6.4, H.trim, s * 1.74, 0.92, -0.4);                        // 船舷欄杆
+    box(g, 0.06, 0.16, 7.2, L.hull >= 3 ? H.accent : H.trim, s * 1.84, 0.25, -0.2); // 腰線
+    if (L.hull >= 5) box(g, 0.06, 0.1, 7.2, '#f2c14e', s * 1.85, 0.5, -0.2);
   }
-  // 船載武器（可旋轉的砲塔）
+  const hs = K.hull || 0;
+  if (hs === 1) for (const s of [-1, 1]) for (let k = 0; k < 7; k++) box(g, 0.08, 0.12, 0.12, H.accent, s * 1.86, 0.62, -3.4 + k);
+  if (hs === 2) for (const s of [-1, 1]) add(g, bgeo(0.05, 0.12, 6.8), glow(H.glow), s * 1.86, 0.05, -0.2);
+  if (hs === 3) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) add(g, cgeo(0.16, 0.16, 0.05, 8), glow(H.glow), s * 1.85, 0.45, -2 + k * 1.6).rotation.z = Math.PI / 2;
+  if (hs === 4) { const R = G.rng(3); for (let k = 0; k < 14; k++) add(g, bgeo(0.08, 0.08, 0.08), glow(k % 3 ? '#ffffff' : H.accent), (R() < 0.5 ? -1 : 1) * 1.86, -0.4 + R() * 1.1, -3.6 + R() * 7); }
+  // 船首
+  const B = sty('bow'), bs = K.bow || 0, bow = new T.Group(); bow.position.set(0, 0.6, -4.7); g.add(bow);
+  if (bs === 0) { const sp = cyl(bow, 0.08, 0.12, 2.4, B.trim, 0, 0.5, -0.9, 6); sp.rotation.x = Math.PI / 2 - 0.35; box(bow, 0.5, 0.5, 0.3, B.hull, 0, 0, 0.1); }
+  if (bs === 1) { const c = add(bow, cgeo(0, 0.45, 1.6, 8), B.metal, 0, 0, -0.6); c.rotation.x = -Math.PI / 2; add(bow, cgeo(0.5, 0.5, 0.15, 8), B.accent, 0, 0, 0.1).rotation.x = Math.PI / 2; }
+  if (bs === 2) { const w = add(bow, cgeo(0, 0.6, 1.4, 3), B.hull, 0, 0.1, -0.5); w.rotation.x = -Math.PI / 2; add(bow, bgeo(0.06, 0.06, 1.3), glow(B.glow), 0, 0.42, -0.5); }
+  if (bs === 3) { box(bow, 0.7, 0.7, 0.6, '#ece6d8', 0, 0.4, -0.2); for (const s of [-1, 1]) box(bow, 0.18, 0.18, 0.05, '#111', s * 0.16, 0.48, -0.51); box(bow, 0.4, 0.15, 0.05, '#111', 0, 0.18, -0.51); add(bow, sgeo(0.08), glow(B.glow), 0.16, 0.48, -0.53); }
+  if (bs === 4) { const c = add(bow, cache('octa', () => new T.OctahedronGeometry(0.5, 0)), glow(B.glow), 0, 0.5, -0.4); c.scale.set(0.8, 1.2, 0.8); add(bow, sgeo(0.12), glow('#ffffff'), 0, 1.3, -0.4); }
+  if (L.bow >= 3) for (const s of [-1, 1]) box(g, 0.12, 0.5, 1.2, B.metal, s * 1.0, 0.1, -3.9).rotation.y = s * 0.45;
+  // 引擎（船尾）
+  const E = sty('engine'), es = K.engine || 0, eng = new T.Group(); eng.position.set(0, 0.86, 4.1); g.add(eng);
+  const twin = L.engine >= 4;
+  (twin ? [-0.65, 0.65] : [0]).forEach(x => {
+    if (es === 0) { box(eng, 0.7, 0.8, 0.7, E.metal, x, 0.4, 0.2); box(eng, 0.16, 1.2, 0.16, '#333', x, -0.4, 0.5); }
+    if (es === 1) { cyl(eng, 0.45, 0.45, 1.0, E.metal, x, 0.5, 0, 10).rotation.x = Math.PI / 2; cyl(eng, 0.12, 0.16, 1.4, E.trim, x, 1.3, -0.1, 8); add(eng, cgeo(0.2, 0.2, 0.06, 8), glow(E.glow), x, 0.5, 0.52).rotation.x = Math.PI / 2; }
+    if (es === 2) { cyl(eng, 0.35, 0.3, 1.0, E.cabin, x, 0.35, 0.3, 10).rotation.x = Math.PI / 2; add(eng, cgeo(0.26, 0.26, 0.05, 10), glow(E.glow), x, 0.35, 0.82).rotation.x = Math.PI / 2; }
+    if (es === 3) { box(eng, 0.8, 0.7, 0.6, E.hull, x, 0.35, 0.1); add(eng, sgeo(0.28), glow(E.glow), x, 0.9, 0.1); }
+    if (es === 4) { add(eng, sgeo(0.42, 1), glow(E.glow), x, 0.6, 0.2); add(eng, cache('ring', () => new T.TorusGeometry(0.62, 0.06, 4, 16)), glow(E.accent), x, 0.6, 0.2).rotation.x = 1.2; }
+  });
+  // 甲板房屋
+  const C = sty('cabin'), cs = K.cabin || 0, cab = new T.Group(); cab.position.set(0, 0.86, 2.0); cab.scale.setScalar(0.92 + 0.05 * L.cabin); g.add(cab);
+  let roofY = 1.7;
+  if (cs === 0) { box(cab, 2.2, 1.4, 1.9, C.cabin, 0, 0.7, 0); box(cab, 2.5, 0.18, 2.2, C.roof, 0, 1.5, 0); box(cab, 1.5, 0.45, 0.04, '#7fc8f0', 0, 0.95, -0.96); }
+  if (cs === 1) { box(cab, 2.2, 1.4, 1.9, C.cabin, 0, 0.7, 0); box(cab, 2.4, 0.2, 2.1, C.roof, 0, 1.5, 0); for (const s of [-1, 1]) cyl(cab, 0.1, 0.1, 1.6, C.metal, s * 1.15, 0.8, 0.6, 6); add(cab, cgeo(0.3, 0.3, 0.05, 10), glow(C.glow), 0.6, 0.95, -0.96).rotation.x = Math.PI / 2; add(cab, cgeo(0.3, 0.3, 0.05, 10), glow(C.glow), -0.6, 0.95, -0.96).rotation.x = Math.PI / 2; }
+  if (cs === 2) { const c = cyl(cab, 1.0, 1.0, 2.0, C.cabin, 0, 0.8, 0, 12); c.rotation.x = Math.PI / 2; c.scale.set(1.1, 1, 0.8); add(cab, bgeo(2.25, 0.25, 1.6), glow(C.glow), 0, 1.0, -0.1); roofY = 1.85; }
+  if (cs === 3) { box(cab, 2.2, 1.5, 1.9, C.cabin, 0, 0.75, 0); box(cab, 2.5, 0.16, 2.2, C.roof, 0, 1.55, 0); for (const x of [-0.6, 0.6]) add(cab, bgeo(0.4, 0.4, 0.04), glow(C.glow), x, 0.95, -0.96); box(cab, 0.4, 0.4, 0.3, '#ece6d8', 0, 1.85, -0.9); }
+  if (cs === 4) { add(cab, cache('dome2', () => new T.SphereGeometry(1.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)), C.cabin, 0, 0.1, 0); add(cab, bgeo(1.4, 0.3, 0.05), glow(C.glow), 0, 0.7, -1.05); for (let k = 0; k < 5; k++) add(cab, bgeo(0.08, 0.08, 0.08), glow('#fff'), Math.cos(k * 1.3) * 0.8, 0.9 + (k % 2) * 0.3, Math.sin(k * 1.3) * 0.8); roofY = 1.3; }
+  // 武器
   const mounts = {};
-  if (b.weap && b.weap.cannon) {
-    const t = new T.Group(); t.position.set(0, 0.9, -3.3); g.add(t); mounts.cannon = t;
-    cyl(t, 0.4, 0.5, 0.3, '#333a44', 0, 0.15, 0);
-    const br = cyl(t, 0.14, 0.18, 1.6, '#1d2127', 0, 0.45, -0.6); br.rotation.x = Math.PI / 2;
+  const W1 = sty('cannon');
+  if (L.cannon > 0) {
+    const t = new T.Group(); t.position.set(0, 0.9, -3.0); g.add(t); mounts.cannon = t;
+    cyl(t, 0.4, 0.5, 0.3, W1.metal, 0, 0.15, 0);
+    (L.cannon >= 3 ? [-0.18, 0.18] : [0]).forEach(x => { const br = cyl(t, 0.13, 0.17, 1.6, (K.cannon || 0) === 2 ? W1.cabin : '#1d2127', x, 0.45, -0.6); br.rotation.x = Math.PI / 2; });
+    box(t, 0.5, 0.12, 0.3, W1.accent, 0, 0.32, 0.25);
   }
-  if (b.weap && b.weap.harpoon) {
-    const t = new T.Group(); t.position.set(1.25, 0.95, -1.2); g.add(t); mounts.harpoon = t;
-    box(t, 0.3, 0.3, 0.9, '#6b4a2b', 0, 0.2, 0);
-    box(t, 0.05, 0.05, 1.4, '#c8ccd2', 0, 0.38, -0.5);
+  const W2 = sty('harpoon');
+  if (L.harpoon > 0) {
+    const t = new T.Group(); t.position.set(1.25, 0.95, -1.0); g.add(t); mounts.harpoon = t;
+    box(t, 0.3, 0.3, 0.9, W2.hull, 0, 0.2, 0); box(t, 0.36, 0.08, 0.3, W2.accent, 0, 0.38, 0.2);
+    box(t, 0.05, 0.05, 1.4, '#c8ccd2', 0, 0.38, -0.5); add(t, cgeo(0, 0.08, 0.25, 4), W2.metal, 0, 0.38, -1.3).rotation.x = -Math.PI / 2;
   }
-  if (b.weap && b.weap.missile) {
-    const t = new T.Group(); t.position.set(0, 2.55, 2.3); g.add(t); mounts.missile = t;
-    box(t, 1.2, 0.55, 1.0, '#556b2f', 0, 0.3, 0);
-    for (let k = 0; k < 4; k++) box(t, 0.2, 0.2, 0.04, '#222', -0.3 + (k % 2) * 0.6, 0.18 + Math.floor(k / 2) * 0.24, -0.51);
+  const W3 = sty('missile');
+  if (L.missile > 0) {
+    const t = new T.Group(); t.position.set(0, 0.86 + roofY * cab.scale.y, 2.0); g.add(t); mounts.missile = t;
+    box(t, 1.2, 0.55, 1.0, W3.hull, 0, 0.3, 0); box(t, 1.24, 0.1, 1.04, W3.accent, 0, 0.6, 0);
+    const n = L.missile >= 3 ? 6 : 4;
+    for (let k = 0; k < n; k++) box(t, 0.18, 0.18, 0.04, (K.missile || 0) >= 2 ? glow(W3.glow) : '#222', -0.36 + (k % (n / 2)) * (0.72 / (n / 2 - 1)), 0.18 + Math.floor(k / (n / 2)) * 0.24, -0.51);
   }
-  return { g, wheel, mounts, seat: { player: new T.Vector3(0, 0.86, 0.75), dog: new T.Vector3(-1.0, 0.86, -0.2), cat: new T.Vector3(0.95, 0.86, -2.6) } };
+  return { g, mounts, seat: { player: new T.Vector3(0.1, 0.86, 0.2), dog: new T.Vector3(-0.95, 0.86, -0.9), cat: new T.Vector3(0.95, 0.86, -2.0) } };
 };
 
 // ---------------- 怪物 ----------------
@@ -446,6 +344,41 @@ M.resort = function () {
   }
   const sign = M.label('MALDIVES', { h: 3, color: '#fff7d6', stroke: '#1e6a8a' }); sign.position.set(0, 9, 0); g.add(sign);
   for (let i = 0; i < 4; i++) { const c = add(g, cgeo(0.5, 0.5, 0.1, 12), '#40e0d0', -6 + i * 4, 1.2, 10); }
+  return g;
+};
+
+// ---------------- 台北 101（只剩頂樓露出水面）----------------
+M.t101 = function () {
+  const g = new T.Group(), glass = '#4f8f8a', frame = '#a9cfc8';
+  for (let i = 0; i < 5; i++) {
+    const y = -18 + i * 7.2, seg = add(g, cgeo(8.2, 6.4, 7.2, 4), glass, 0, y + 3.6, 0); seg.rotation.y = Math.PI / 4;
+    const band = add(g, cgeo(6.6, 6.6, 0.5, 4), frame, 0, y + 0.3, 0); band.rotation.y = Math.PI / 4;
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; box(g, 0.25, 6.8, 0.25, frame, Math.cos(a) * 5.4, y + 3.6, Math.sin(a) * 5.4); }
+  }
+  const top = -18 + 5 * 7.2;
+  add(g, cgeo(4.6, 5.6, 3.2, 4), glass, 0, top + 1.6, 0).rotation.y = Math.PI / 4;
+  add(g, cgeo(3, 3.8, 3, 4), frame, 0, top + 4.7, 0).rotation.y = Math.PI / 4;
+  add(g, cgeo(1.6, 2.2, 2.2, 4), glass, 0, top + 7.3, 0).rotation.y = Math.PI / 4;
+  cyl(g, 0.25, 0.5, 13, '#d0d6dc', 0, top + 15, 0, 6);
+  add(g, sgeo(0.45), basic('#ff4040'), 0, top + 21.6, 0);
+  const sign = M.label('TAIPEI 101', { h: 1.6, color: '#e8fff8', stroke: '#1e4a46' }); sign.position.set(0, top + 25, 0); g.add(sign);
+  return g;
+};
+// ---------------- 柴油桶 ----------------
+M.barrel = function () {
+  const g = new T.Group();
+  for (let k = 0; k < 3; k++) { const b = cyl(g, 0.55, 0.55, 1.4, '#c0392b', (k - 1) * 1.15, 0.7, (k % 2) * 0.5, 10); box(g, 1.12, 0.12, 1.12, '#f2c14e', (k - 1) * 1.15, 0.9, (k % 2) * 0.5).visible = false; cyl(g, 0.57, 0.57, 0.14, '#f2c14e', (k - 1) * 1.15, 0.95, (k % 2) * 0.5, 10); }
+  return g;
+};
+// ---------------- 選取圈（點到的東西底下發光）----------------
+M.selRing = function () {
+  const g = new T.Group();
+  const r = add(g, cache('selr', () => new T.TorusGeometry(1, 0.09, 4, 28)), basic('#ffe066', { transparent: true, opacity: 0.95, depthWrite: false }));
+  r.rotation.x = Math.PI / 2;
+  const d = add(g, cache('seld', () => new T.CircleGeometry(1, 28)), basic('#fff3a0', { transparent: true, opacity: 0.25, depthWrite: false }));
+  d.rotation.x = -Math.PI / 2; d.position.y = 0.02;
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, m = add(g, cgeo(0, 0.18, 0.4, 4), basic('#ffe066'), Math.cos(a) * 1.25, 0.25, Math.sin(a) * 1.25); m.rotation.z = Math.PI / 2; m.rotation.y = -a; }
+  g.renderOrder = 5;
   return g;
 };
 })();

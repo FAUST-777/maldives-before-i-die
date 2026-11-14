@@ -25,8 +25,8 @@
     <button id="pname" class="pname" title="支持作者"></button>
     <div id="clock"></div>
     <div class="bar hp" id="bHp"><i></i><span></span></div>
-    <button class="bar food" id="bFood" data-eatbest><i></i><span></span></button>
-    <button class="bar water" id="bWater" data-drinkbest><i></i><span></span></button>
+    <button class="bar sup" id="bSup" data-eatbest><i></i><span></span></button>
+    <button class="bar mood" id="bMood" data-petbar><i></i><span></span></button>
     <div class="bar boat" id="bBoat"><i></i><span></span></div>
   </div>
   <div id="hudR">
@@ -41,12 +41,15 @@
   <div id="actions"></div>
   <div id="sheet" hidden><div class="shead"><b id="sheetTitle"></b><button class="btn sm" data-closesheet>✕</button></div><div id="sheetBody" class="sbody"></div></div>
   <div id="create" hidden></div>
+  <div id="menu" hidden></div>
 </div>
 <div id="modal" hidden><div class="mbox" id="modalBody"></div></div>
 
 <script src="vendor/three.min.js"></script>
 <script src="js/data.js"></script>
 <script src="js/world.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/pets.js"></script>
 <script src="js/models.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/game.js"></script>
