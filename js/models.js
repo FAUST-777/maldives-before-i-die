@@ -808,6 +808,19 @@ M.villa = function () {
   return g;
 };
 // ---------------- 第 4 輪：艾路貓（灰貓戴橡果頭盔）----------------
+// 派拉蒙：浮在空中的小嚮導（原創造型：薄荷綠短髮、貝殼髮夾、深藍小斗篷、透明小鰭）
+M.paramon = function () {
+  const g = new T.Group(), b = new T.Group(); g.add(b); g.userData.body = b;
+  add(b, cgeo(0.16, 0.34, 0.5, 8), '#2f4f9a', 0, 0.25, 0);
+  cyl(b, 0.36, 0.36, 0.05, '#f2c14e', 0, 0.02, 0, 8);
+  box(b, 0.1, 0.1, 0.03, '#f2c14e', 0, 0.36, -0.2);
+  add(b, sgeo(0.32, 1), '#ffe3cf', 0, 0.75, 0);
+  add(b, cache('phair', () => new T.SphereGeometry(0.35, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55)), '#7fd6c8', 0, 0.77, 0.03);
+  for (const s of [-1, 1]) { box(b, 0.12, 0.32, 0.12, '#7fd6c8', s * 0.29, 0.62, -0.06); box(b, 0.07, 0.1, 0.02, '#1d2a44', s * 0.11, 0.76, -0.31); box(b, 0.09, 0.04, 0.02, '#ff9ab0', s * 0.19, 0.67, -0.29); }
+  add(b, cgeo(0, 0.11, 0.07, 6), '#ff9ab0', 0.2, 1.03, -0.12).rotation.x = -0.5;
+  for (const s of [-1, 1]) { const f = add(b, bgeo(0.03, 0.26, 0.36), basic('#bfefff', { transparent: true, opacity: 0.7 }), s * 0.34, 0.35, 0.08); f.rotation.z = s * 0.45; }
+  return g;
+};
 M.palico = function () {
   const g = new T.Group(), c = '#9aa0a8';
   box(g, 0.5, 0.6, 0.4, c, 0, 0.5, 0); box(g, 0.56, 0.4, 0.46, '#7a5a30', 0, 0.62, 0);

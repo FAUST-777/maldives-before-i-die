@@ -229,11 +229,13 @@ UI.shop = function () {
 };
 
 // ---------------- 馬爾地夫 NPC：艾路貓與獵人 ----------------
-UI.npcTalk = function (i = 0) {
-  const L = D.NPC_TALK, [who, line] = L[i], last = i >= L.length - 1;
-  modal(`<div class="story"><div class="pg">${who === '艾路貓' ? '🐱' : '🗡️'} <b>${t(who)}</b>　${i + 1}/${L.length}</div><p class="line">${esc(t(line))}</p>
-    <div class="brow">${last ? `<button class="btn primary" data-close>${t('謝謝你們')}</button>` : `<button class="btn" data-close>${t('離開')}</button><button class="btn primary" data-npcnext="${i + 1}">${t('下一句 ▶')}</button>`}</div></div>`);
-  if (last) gm().addMood(5);
+const NPC_ICON = { '艾路貓': '🐱', '獵人': '🗡️', '旅行者': '🧭', '派拉蒙': '✨' };
+UI.npcTalk = function (i = 0, k) {
+  if (k) UI.npcK = k;
+  const trav = UI.npcK === 'traveler', L = trav ? D.TRAVELER_TALK : D.NPC_TALK, [who, line] = L[i], last = i >= L.length - 1;
+  modal(`<div class="story"><div class="pg">${NPC_ICON[who] || '💬'} <b>${t(who)}</b>　${i + 1}/${L.length}</div><p class="line">${esc(t(line))}</p>
+    <div class="brow">${last ? `<button class="btn primary" data-close>${t(trav ? '謝謝，一路順風' : '謝謝你們')}</button>` : `<button class="btn" data-close>${t('離開')}</button><button class="btn primary" data-npcnext="${i + 1}">${t('下一句 ▶')}</button>`}</div></div>`);
+  if (last) { gm().addMood(5); const S = St(); if (trav && !S.travGift) { S.travGift = true; gm().give(D.TRAVELER_GIFT); gm().save(); } }
 };
 
 // ---------------- 選單（物品／裝備／打造／船隻）----------------
@@ -394,6 +396,8 @@ function drawMap() {
   if (MAPZ.z > 1) { cx.textAlign = 'right'; cx.fillText(`${Math.round(MAPZ.z * 10) / 10}×`, w - 6, 14); cx.textAlign = 'left'; }
 }
 
+// 作者其他遊戲（個人檔案的支持作者區＋設定）
+const otherGames = () => `<div class="ogames"><div class="oglabel">🎮 ${t('作者其他遊戲')}</div><div class="oglist"><a class="oglink" href="https://sky-rift-idle.vercel.app" target="_blank" rel="noopener noreferrer">☁️ ${t('天空裂洞物語')}</a><a class="oglink" href="https://meowoof-shop-claude.vercel.app" target="_blank" rel="noopener noreferrer">🐱 ${t('喵汪星人吸貓擼狗店')}</a><a class="oglink" href="https://zombie-king.vercel.app" target="_blank" rel="noopener noreferrer">🧟 ${t('殭屍之王')}</a></div></div>`;
 // ---------------- 個人檔案：等級、改外觀、旗子、抖內 ----------------
 function profile() {
   const S = St(), st = gm().stats(), need = D.LV.need(S.lv);
@@ -402,7 +406,7 @@ function profile() {
     <p class="small">${t('攻擊')} ${st.atkFinal}・${t('防禦')} ${st.def}・${t('生命')} ${st.maxHp}・${t('閃避')} ${st.dodge}%</p>
     <p class="muted small">${t('擊倒 {a}・BOSS {b}・海怪 {c}・摸狗 {d} 次', { a: S.stats.kills, b: S.stats.bosses || 0, c: S.stats.seaKills, d: S.stats.pets })}</p></div></div>
     <div class="brow"><button class="btn primary" data-editchar>🎨 ${t('修改主角外觀')}</button><button class="btn primary" data-editdog>🐕 ${t('修改狗狗外觀')}</button><button class="btn primary" data-flagedit>🚩 ${t('旗子樣式')}</button></div>
-    <div class="sgroup"><div class="slabel">☕ ${t('支持作者')}</div><p class="muted small">${t('喜歡這款遊戲的話，可以請作者喝杯咖啡 🙏')}</p><a class="btn donate" href="${D.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('抖內作者（PayPal）')}</a></div>
+    <div class="sgroup"><div class="slabel">☕ ${t('支持作者')}</div><p class="muted small">${t('喜歡這款遊戲的話，可以請作者喝杯咖啡 🙏')}</p><a class="btn donate" href="${D.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('抖內作者（PayPal）')}</a>${otherGames()}</div>
     <div class="brow"><button class="btn" data-close>${t('關閉')}</button></div>`);
 }
 // 旗子設計
@@ -571,7 +575,7 @@ function settingsModal() {
       <p class="muted small">${t('原創曲，全部用程式即時合成。')}${G.BGM && G.BGM.current() ? '♪ ' + t((G.BGM.SONGS.find(s => s.id === G.BGM.current()) || {}).name || '') : ''}</p></div>
     <div class="sgroup"><div class="slabel">👾 ${t('像素顆粒')}</div><div class="brow left">${[[1, '細緻'], [2, '標準'], [3, '粗'], [4, '超粗']].map(([v, n]) => `<button class="btn sm ${pix === v ? 'on' : ''}" data-pix="${v}">${t(n)}</button>`).join('')}</div></div>
     <div class="sgroup"><div class="slabel">☕ ${t('支持作者')}</div><p class="muted small">${t('喜歡這款遊戲的話，可以請作者喝杯咖啡 🙏')}</p>
-      <a class="btn donate" href="${D.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('抖內作者（PayPal）')}</a></div>
+      <a class="btn donate" href="${D.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('抖內作者（PayPal）')}</a>${otherGames()}</div>
     <div class="sgroup"><div class="slabel">💾 ${t('存檔')}</div><p class="muted small">${t('遊戲會自動存在這台裝置。換手機／電腦時，先匯出再到新裝置匯入。')}</p>
       <div class="brow left"><button class="btn primary" data-savedl>⬇ ${t('下載存檔')}</button><button class="btn" data-savecopy>📋 ${t('複製代碼')}</button><button class="btn" data-saveimp>📥 ${t('匯入')}</button></div></div>
     <div class="sgroup"><div class="slabel">🛟 ${t('卡點')}</div><p class="muted small">${t('船卡在岸邊或卡住動不了時，按這裡把船移到附近空曠的海面。')}</p><button class="btn primary" data-unstuck>🛟 ${t('重置船的位置')}</button></div>

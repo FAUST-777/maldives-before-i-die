@@ -175,6 +175,13 @@ function loadIsl(isl) {
     const m = M.merchant(); m.position.set(isl.merchant.x, W.groundY(isl, isl.merchant.x, isl.merchant.z), isl.merchant.z); m.userData.pick = { kind: 'merchant', isl };
     L.g.add(m); L.merchant = m;
   }
+  if (isl.starter && isl.npc) { // 旅行者與派拉蒙
+    const np = isl.npc;
+    if (!MD.trav) { G.RIG.SCALE = 1; const sh = G.RIG.sheet({ gender: 'f', hairStyle: 'long', hair: '#d9b26a', skin: '#f6d7bf', cls: 'villager', weapon: { type: 'longsword', color: '#9ad0ff' }, armor: { v: 1, color: '#e9eef5' }, boots: { v: 1, color: '#3a5a8a' } }), tot = Math.round(sh.canvas.width / sh.fw); MD.trav = R.sprite({ canvas: sh.canvas, total: tot, fw: sh.fw, fh: sh.fh }, 2.9, G.RIG.ORIGIN_Y); MD.trav.frames = {}; Object.entries(sh.frames).forEach(([a, xs]) => { MD.trav.frames[a] = xs.map(x => Math.round(x / sh.fw)); }); }
+    MD.trav.g.position.set(np.x, W.GRASS_Y, np.z); MD.trav.spr.userData.pick = { kind: 'npc', isl }; L.g.add(MD.trav.g);
+    const pm = M.paramon(); pm.position.set(np.x + 1.4, W.GRASS_Y + 1.5, np.z); pm.userData.y0 = pm.position.y; pm.userData.pick = { kind: 'npc', isl }; L.g.add(pm); RT.paramon = pm;
+    const lab = M.label(t('旅行者與派拉蒙'), { h: 0.6 }); lab.position.set(np.x + 0.7, W.GRASS_Y + 3.6, np.z); L.g.add(lab);
+  }
   if (isl.goal) {
     const v = M.villa(); v.position.set(isl.x, W.GRASS_Y - 0.1, isl.z - 2); L.g.add(v); RT.villa = v;
     const np = { x: isl.x + 9, z: isl.z + 9 };
@@ -719,7 +726,7 @@ function landTick(dt) {
         else if (a.kind === 'ruin') { setAct(null); investigate(); }
         else if (a.kind === 'diesel') { setAct(null); takeDiesel(L); }
         else if (a.kind === 'merchant') { setAct(null); G.UI.shop(); }
-        else if (a.kind === 'npc') { setAct(null); G.UI.npcTalk(); }
+        else if (a.kind === 'npc') { setAct(null); G.UI.npcTalk(0, isl.starter ? 'traveler' : 'hunter'); }
         else if (a.kind === 'boat') { setAct(null); board(); return; }
       }
     }
@@ -898,6 +905,8 @@ function animAll(dt) {
   }
   if (MD.pm) MD.pm.setFrame(MD.pm.frames[P.anim][frameOf(G.RIG.ANIMS, P.anim, P.anim === 'attack' ? P.at : R.t)], R.facingLeft(P.dx, P.dz));
   if (MD.dm) MD.dm.setFrame(MD.dm.frames[dg.anim][frameOf(G.PETS.DOG_ANIMS, dg.anim, dg.anim === 'attack' ? dg.at : R.t)], R.facingLeft(dg.dx, dg.dz));
+  if (MD.trav) MD.trav.setFrame(MD.trav.frames.idle[frameOf(G.RIG.ANIMS, 'idle', R.t + 0.5)], RT.p.x < MD.trav.g.position.x);
+  if (RT.paramon && RT.paramon.parent) { const pm = RT.paramon; pm.position.y = pm.userData.y0 + Math.sin(R.t * 2.2) * 0.25; pm.rotation.y = Math.atan2(-(RT.p.x - pm.position.x), -(RT.p.z - pm.position.z)); pm.userData.body.rotation.z = Math.sin(R.t * 1.7) * 0.08; }
   if (MD.hunter) MD.hunter.setFrame(MD.hunter.frames.idle[frameOf(G.RIG.ANIMS, 'idle', R.t)], RT.p.x < MD.hunter.g.position.x);
   if (RT.villa && RT.villa.parent) RT.villa.userData.neon.forEach((m, i) => { m.material.color.setHSL(((R.t * 0.15 + i * 0.07) % 1), 1, 0.6); });
   if (MD.cm) MD.cm.setFrame(frameOf(G.PETS.CAT_ANIMS, 'idle', R.t), R.facingLeft(-Math.sin(S.boat.yaw), -Math.cos(S.boat.yaw)));
@@ -937,6 +946,7 @@ function placeValid(tp, x, z) {
   if (st.b.some(b => Math.hypot(b.x - x, b.z - z) < D.BUILD[b.t].r + B.r + 0.4)) return '跟其他建築太近';
   if (isl.nodes.some(n => Math.hypot(n.x - x, n.z - z) < B.r + 1.1)) return '有樹或石頭擋住';
   if (isl.ruin && Math.hypot(isl.ruin.x - x, isl.ruin.z - z) < B.r + 5) return '廢墟旁邊不能蓋';
+  if (isl.starter && isl.npc && Math.hypot(isl.npc.x - x, isl.npc.z - z) < B.r + 3) return '旅行者旁邊不能蓋';
   if (isl.merchant && Math.hypot(isl.merchant.x - x, isl.merchant.z - z) < B.r + 4) return '商人擺攤的地方不能蓋';
   if (isl.diesel && !st.dsl && Math.hypot(isl.diesel.x - x, isl.diesel.z - z) < B.r + 2.5) return '柴油桶擋住了';
   if (Math.hypot(S.landAt.x - x, S.landAt.z - z) < B.r + 1.5) return '別擋住上岸的地方';
