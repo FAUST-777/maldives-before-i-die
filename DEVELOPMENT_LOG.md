@@ -142,3 +142,8 @@
 - 飾品新增「獵人之證」：被傷害 -15%（陸地被怪打）、對 BOSS 傷害 +15%（陸地和海上 BOSS 都算）；新能力 dr／bossDmg，狀態欄有裝才顯示
 - 頭飾取消所有能力值，純外觀（stats() 也跳過頭飾欄）
 - 交易所：持有的股票顯示「持有成本、均價」，並提示「現在賣會賺」或「漲過 X 再賣才會賺」；損益改成「賺／賠 N」；買進提示也帶均價
+
+## 第 7 輪：加上 Vercel Web Analytics（2026-11-15，分支 claude/analytics）
+**需求**：「Vercel Web Analytics 可以，四款遊戲都幫我加上」
+**做法**：index.html `<head>` 加 Vercel Web Analytics；只在 `*.vercel.app` 才載入 `/_vercel/insights/script.js`，本機開檔案不會有 404／console error。Vercel 後台該專案要按 Analytics → Enable 才會開始收資料。
+**驗證**：puppeteer 本機載入：`window.va` 存在、未載入 insights 腳本，無 page error／console error。
