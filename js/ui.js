@@ -28,7 +28,7 @@ UI.busy = () => !$('#modal').hidden || (!$('#menu').hidden && UI.menu !== 'ship'
 const iname = k => t(D.ITEMS[k].n);
 const costHtml = cost => Object.entries(cost || {}).map(([k, n]) => { const h = St().inv[k] || 0; return `<span class="${h >= n ? 'ok' : 'no'}">${D.ITEMS[k].i}${iname(k)} ${h}/${n}</span>`; }).join(' ');
 const fmtT = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const statTxt = e => [e.atk ? t('攻擊 +{n}', { n: e.atk }) : '', e.def ? t('防禦 +{n}', { n: e.def }) : '', e.hp ? t('生命 +{n}', { n: e.hp }) : '', e.spd ? t('移動 +{n}%', { n: e.spd }) : '', e.moodRes ? t('情緒下降 -{n}%', { n: e.moodRes }) : '', e.pet ? t('摸狗加成 +{n}%', { n: e.pet }) : ''].filter(Boolean).join('・') || t('外觀');
+const statTxt = e => [e.atk ? t('攻擊 +{n}', { n: e.atk }) : '', e.def ? t('防禦 +{n}', { n: e.def }) : '', e.hp ? t('生命 +{n}', { n: e.hp }) : '', e.spd ? t('移動 +{n}%', { n: e.spd }) : '', e.moodRes ? t('情緒下降 -{n}%', { n: e.moodRes }) : '', e.pet ? t('摸狗加成 +{n}%', { n: e.pet }) : '', e.dr ? t('被傷害 -{n}%', { n: e.dr }) : '', e.bossDmg ? t('對 BOSS 傷害 +{n}%', { n: e.bossDmg }) : ''].filter(Boolean).join('・') || t('外觀');
 const dollC = new Map();
 function dollImg(look, h) { try { const k = JSON.stringify(look); if (!dollC.has(k)) { if (dollC.size > 30) dollC.delete(dollC.keys().next().value); dollC.set(k, G.RIG.doll(look).toDataURL()); } return `<img class="doll" style="height:${h}px" src="${dollC.get(k)}" alt="">`; } catch (e) { return ''; } }
 const hwIcon = k => { try { return `<img class="pxi" src="${G.RIG.hwIcon(k)}" alt="">`; } catch (e) { return '🎩'; } };
@@ -205,9 +205,10 @@ function renderSheet(force) {
       h = `<p class="muted small">${t('每天早上 9 點開盤，價格會變。低買高賣賺金幣，金幣可以跟神秘商人買高級裝備。')}　🪙 <b>${S.inv.gold || 0}</b></p>
         <div class="lh">📈 ${t('股票・期貨')}</div>` + D.STOCKS.map(s => {
         const px = mk.px[s.id], hist = mk.hist[s.id], prev = hist[hist.length - 2] || px, ch = (px - prev) / prev * 100, hd = mk.hold[s.id] || { n: 0, cost: 0 };
-        const pl = hd.n ? Math.round(px * hd.n - hd.cost) : 0;
+        const pl = hd.n ? Math.round(px * hd.n - hd.cost) : 0, avg = hd.n ? hd.cost / hd.n : 0;
         return `<div class="card stock"><div class="tx"><b>${s.id}</b> <span class="muted small">${t(s.n)}${s.fut ? '・' + t('期貨') : ''}</span><div><b>${px}</b> <span class="${ch >= 0 ? 'okc' : 'noc'}">${ch >= 0 ? '▲' : '▼'}${Math.abs(ch).toFixed(1)}%</span></div>
-          <div class="small">${t('持有 {n}', { n: hd.n })}${hd.n ? `・<span class="${pl >= 0 ? 'okc' : 'noc'}">${pl >= 0 ? '+' : ''}${pl}</span>` : ''}</div></div>${spark(hist)}
+          <div class="small">${t('持有 {n}', { n: hd.n })}${hd.n ? `・<span class="${pl >= 0 ? 'okc' : 'noc'}">${pl >= 0 ? t('賺') : t('賠')} ${Math.abs(pl)}</span>` : ''}</div>
+          ${hd.n ? `<div class="small hold">${t('持有成本 {c}（均價 {a}）', { c: Math.round(hd.cost), a: avg.toFixed(1) })}・${px > avg ? `<span class="okc">${t('現在賣會賺')}</span>` : px < avg ? `<span class="noc">${t('漲過 {a} 再賣才會賺', { a: avg.toFixed(1) })}</span>` : t('打平')}</div>` : ''}</div>${spark(hist)}
           <div class="bcol"><button class="btn sm primary" data-bact="buy" data-arg="${s.id}" data-n="1" ${(S.inv.gold || 0) >= px ? '' : 'disabled'}>${t('買 1')}</button><button class="btn sm primary" data-bact="buy" data-arg="${s.id}" data-n="10" ${(S.inv.gold || 0) >= px * 10 ? '' : 'disabled'}>${t('買 10')}</button><button class="btn sm" data-bact="sell" data-arg="${s.id}" data-n="999" ${hd.n ? '' : 'disabled'}>${t('全賣')}</button></div></div>`;
       }).join('') + `<div class="lh">🔄 ${t('材料轉換')}</div>` + D.CONVERT.map((c, i) => `<div class="card conv"><div class="tx">${costHtml(c.from)} → ${Object.entries(c.to).map(([k, n]) => `${D.ITEMS[k].i}${iname(k)} ${n}`).join(' ')}</div><button class="btn sm primary" data-bact="convert" data-arg="${i}" ${gm().has(c.from) ? '' : 'disabled'}>${t('換')}</button></div>`).join('');
     }
@@ -252,6 +253,7 @@ function statusPanel() {
     <div class="srow"><span>${t('情緒')}</span><b>${Math.ceil(S.mood)} ${st.mood === 'hi' ? '😄' : st.mood === 'lo' ? '😢' : '🙂'}</b></div>
     <div class="srow"><span>${t('攻擊')}</span><b>${st.atkFinal}</b></div>
     <div class="srow"><span>${t('防禦')}</span><b>${st.def}</b></div><div class="srow"><span>${t('移動')}</span><b>+${st.spd}%</b></div><div class="srow"><span>${t('閃避')}</span><b>${st.dodge}%</b></div>
+    ${st.dr ? `<div class="srow"><span>${t('被傷害')}</span><b>-${st.dr}%</b></div>` : ''}${st.bossDmg ? `<div class="srow"><span>${t('對 BOSS 傷害')}</span><b>+${st.bossDmg}%</b></div>` : ''}
     <div class="srow"><span>🪵🪨🔩🪙</span><b>${S.inv.wood || 0}/${S.inv.stone || 0}/${S.inv.metal || 0}/${S.inv.gold || 0}</b></div>`;
 }
 const li = (tab, id, html) => `<button class="li ${UI.sel[tab] === id ? 'on' : ''}" data-msel="${id}">${html}</button>`;

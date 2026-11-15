@@ -60,8 +60,8 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // ---------------- 能力值、等級 ----------------
 function stats() {
-  const o = { atk: 4 + (S.lv - 1) * D.LV.atk, def: 0, hp: 100 + (S.lv - 1) * D.LV.hp, spd: 0, moodRes: 0, pet: 0 };
-  D.SLOTS.forEach(sl => { const e = D.EQUIP[S.gear[sl]]; if (!e) return; ['atk', 'def', 'hp', 'spd', 'moodRes', 'pet'].forEach(k => { o[k] += e[k] || 0; }); });
+  const o = { atk: 4 + (S.lv - 1) * D.LV.atk, def: 0, hp: 100 + (S.lv - 1) * D.LV.hp, spd: 0, moodRes: 0, pet: 0, dr: 0, bossDmg: 0 };
+  D.SLOTS.forEach(sl => { const e = D.EQUIP[S.gear[sl]]; if (!e || sl === 'head') return; ['atk', 'def', 'hp', 'spd', 'moodRes', 'pet', 'dr', 'bossDmg'].forEach(k => { o[k] += e[k] || 0; }); });
   o.maxHp = o.hp;
   o.dodge = D.SKILLS.dodge.val[S.skills.dodge || 0];
   o.mood = S.mood >= D.MOOD_HI ? 'hi' : S.mood < D.MOOD_LO ? 'lo' : 'mid';
@@ -623,6 +623,7 @@ function bossLoot(B, p) {
 }
 function hurtSea(m, dmg) {
   if (m.hp <= 0) return;
+  if (m.boss) dmg = bossHit(dmg);
   m.hp -= dmg; m.aggro = true; m.bar.visible = true; m.bar.set(m.hp / m.max);
   R.float(`-${dmg}`, V(m.x, 3, m.z), 'dmg');
   if (m.hp <= 0) {
@@ -718,8 +719,11 @@ function takeDiesel(L) {
   addMood(10); gainXP(D.XP.diesel);
   toast(t('🛢 找到一桶船柴油！開到圈圈邊界就能加油前進'), 'good'); save();
 }
+// 獵人之證：對 BOSS 傷害加成
+function bossHit(dmg) { const b = stats().bossDmg; return b ? Math.round(dmg * (1 + b / 100)) : dmg; }
 function hurtMon(L, m, dmg, fx) {
   if (m.hp <= 0) return;
+  if (m.boss) dmg = bossHit(dmg);
   m.hp -= dmg; m.aggro = true; m.bar.visible = true; m.bar.set(m.hp / m.max); RT.combatT = R.t;
   R.float(`-${dmg}`, V(m.x, 2.5 + (m.boss ? 3 : 0), m.z), fx || 'dmg');
   if (m.hp <= 0) {
@@ -756,7 +760,7 @@ function monTick(L, m, dt) {
         const st = stats();
         if (Math.random() * 100 < st.dodge) { R.float(t('閃開！'), V(P.x, 2.8, P.z), 'loot'); }
         else {
-          const dmg = Math.max(1, Math.round(m.dmg * (1 - st.def / (st.def + 40))));
+          const dmg = Math.max(1, Math.round(m.dmg * (1 - st.def / (st.def + 40)) * (1 - st.dr / 100)));
           S.hp -= dmg; RT.combatT = R.t; R.float(`-${dmg}`, V(P.x, 2.8, P.z), 'hurt');
           if (S.hp <= 0) { S.hp = st.maxHp * 0.4; S.sup = Math.max(S.sup, 30); toast(t('💫 你被打昏了……{d}把你拖回船上', { d: S.dog.name }), 'bad'); board(); return; }
         }
@@ -958,7 +962,7 @@ function trade(id, n) {
   const px = S.mkt.px[id], hd = S.mkt.hold[id] = S.mkt.hold[id] || { n: 0, cost: 0 };
   if (n > 0) {
     const c = Math.ceil(px * n); if ((S.inv.gold || 0) < c) { toast(t('金幣不夠'), 'bad'); return; }
-    S.inv.gold -= c; hd.cost += c; hd.n += n; toast(t('買進 {id} ×{n}（-{c} 金幣）', { id, n, c }));
+    S.inv.gold -= c; hd.cost += c; hd.n += n; toast(t('買進 {id} ×{n}（-{c} 金幣）', { id, n, c }) + '・' + t('均價 {a}', { a: (hd.cost / hd.n).toFixed(1) }));
   } else {
     n = Math.min(-n, hd.n); if (!n) return;
     const g = Math.floor(px * n), avg = hd.cost / hd.n, pl = Math.round(g - avg * n);

@@ -92,13 +92,21 @@ D.EQUIP = {
   cycloeye: { slot: 'acc', n: '獨眼巨人之眼', i: '👁️', atk: 12, hp: 40, look: { color: '#40e0d0' }, gold: 380, boss: true },
   pearl: { slot: 'acc', n: '鸚鵡螺珍珠', i: '⚪', moodRes: 40, pet: 40, look: { color: '#f4f0ff' }, gold: 450, boss: true },
   kingring: { slot: 'acc', n: '海盜王戒指', i: '💍', atk: 20, def: 10, hp: 60, look: { color: '#f2c14e' }, gold: 900, boss: true },
+  // 第 6 輪：新衣服（華爾街西裝 → 死靈術師骨甲 → 帝國灰騎士重甲）＋對應的鞋子、獵人之證
+  wallsuit: { slot: 'body', n: '華爾街西裝', i: '👔', def: 26, hp: 120, spd: 5, look: { v: 0, color: '#252b3d' }, cost: { metal: 200, wood: 100, stone: 60 }, gold: 360, d: '剪裁俐落的深色西裝。穿上它，好像又回到那個每天加班的世界。' },
+  necroarmor: { slot: 'body', n: '死靈術師骨甲', i: '☠️', def: 36, hp: 180, look: { v: 2, color: '#d6ccb0' }, cost: { metal: 300, stone: 200, wood: 80 }, gold: 560, d: '用海底撈上來的巨骨拼成的鎧甲，摸起來冷冰冰的。' },
+  greyknight: { slot: 'body', n: '帝國灰騎士重甲', i: '⚜️', def: 50, hp: 260, look: { v: 2, color: '#8b95a3' }, cost: { metal: 480, stone: 260, wood: 120 }, gold: 850, d: '銀灰色的厚重板甲，刻滿看不懂的經文。' },
+  wallshoes: { slot: 'feet', n: '華爾街皮鞋', i: '👞', def: 8, spd: 10, look: { v: 0, color: '#2a1a12' }, cost: { metal: 80, wood: 40 }, gold: 200, d: '擦得發亮的牛津鞋，走在甲板上喀喀作響。' },
+  necroboots: { slot: 'feet', n: '死靈術師骨靴', i: '🦴', def: 13, hp: 30, spd: 8, look: { v: 1, color: '#cfc6aa' }, cost: { metal: 140, stone: 80 }, gold: 320, d: '腳背上釘著一排小骨頭。' },
+  greyboots: { slot: 'feet', n: '帝國灰騎士重靴', i: '🥾', def: 20, hp: 50, spd: 6, look: { v: 1, color: '#7f8a98' }, cost: { metal: 230, stone: 120 }, gold: 480, d: '跟重甲成套的鐵靴，踩下去地板都會震。' },
+  huntermark: { slot: 'acc', n: '獵人之證', i: '🎖️', dr: 15, bossDmg: 15, look: { color: '#c9a227' }, cost: { metal: 200, stone: 120, wood: 80 }, gold: 600, d: '只頒給打倒過巨大魔物的獵人。被傷害 -15%，對 BOSS 傷害 +15%。' },
   dogtag: { slot: 'acc', n: '狗牌', i: '🏷️', pet: 60, look: { color: '#c8ccd2' }, cost: { metal: 25 }, d: '刻著狗狗的名字。摸狗的情緒加成 +60%。' },
 };
 // 頭飾也是裝備：開場可以免費選一個，其他的在船上做
 D.HEADWEAR.forEach(k => {
   const gold = 150;
-  const st = { knight: { def: 5 }, dino: { atk: 4 }, halo: { hp: 25 }, horns: { atk: 3 }, shades: { moodRes: 15 }, cat: { pet: 25 }, fox: { spd: 6 }, bunny: { spd: 8 }, ox: { def: 3 }, ram: { def: 3 }, cone: { moodRes: 20 } }[k] || {};
-  D.EQUIP['hw_' + k] = Object.assign({ slot: 'head', n: D.HW_NAME[k], i: '🎩', hw: k, cost: { wood: 15, stone: 10, metal: 10 }, gold }, st);
+  // 頭飾純外觀，沒有能力值（第 6 輪）
+  D.EQUIP['hw_' + k] = { slot: 'head', n: D.HW_NAME[k], i: '🎩', hw: k, cost: { wood: 15, stone: 10, metal: 10 }, gold };
 });
 D.START_GEAR = { weapon: 'cutter', body: 'tee', feet: 'slippers' };
 
