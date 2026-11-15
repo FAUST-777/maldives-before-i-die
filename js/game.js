@@ -445,17 +445,28 @@ function boatTick(dt) {
     const dx = bt.dest.x - b.x, dz = bt.dest.z - b.z, d = Math.hypot(dx, dz);
     if (d < 1.2) bt.dest = null;
     else {
-      const want = Math.atan2(-dx, -dz); let dy = want - b.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      b.yaw += Math.max(-dt * 1.4, Math.min(dt * 1.4, dy));
-      const vmax = shipStats().speed * (Math.abs(dy) > 1.2 ? 0.3 : 1);
-      bt.spd += (Math.min(vmax, d * 1.2 + 1) - bt.spd) * Math.min(1, dt * 1.2);
-      const nx = b.x - Math.sin(b.yaw) * bt.spd * dt, nz = b.z - Math.cos(b.yaw) * bt.spd * dt;
-      let blocked = false;
-      // 擋住：會撞上島／101／地標；但已經卡在裡面時，往外開的方向放行（避免卡死）
-      const into = (cx, cz, lim) => { const d1 = Math.hypot(nx - cx, nz - cz); return d1 < lim && d1 <= Math.hypot(b.x - cx, b.z - cz); };
-      for (const L of RT.loaded.values()) { const e = W.edge(L.isl, nx, nz); if (e.d < e.R + 3.5 && into(L.isl.x, L.isl.z, e.R + 3.5)) { blocked = true; break; } }
-      if (into(W.T101.x, W.T101.z, W.T101.r + 3)) blocked = true;
-      if (W.landmarks.some(l => into(l.x, l.z, l.r + 3))) blocked = true;
+      // 第 11 輪：擋路判定（島／101／地標）；已經卡在邊界裡時，往外的方向放行
+      const hit = (px, pz) => {
+        const into = (cx, cz, lim) => { const d1 = Math.hypot(px - cx, pz - cz); return d1 < lim && d1 <= Math.hypot(b.x - cx, b.z - cz); };
+        for (const L of RT.loaded.values()) { const e = W.edge(L.isl, px, pz), m1 = e.d - e.R; if (m1 < 3.5) { const e0 = W.edge(L.isl, b.x, b.z); if (m1 <= e0.d - e0.R) return true; } }   // 用離岸邊的距離比（島形不規則）
+        return into(W.T101.x, W.T101.z, W.T101.r + 3) || W.landmarks.some(l => into(l.x, l.z, l.r + 3));
+      };
+      const clear = (yaw, len) => { for (let k = 1.5; k <= len; k += 1.5) if (hit(b.x - Math.sin(yaw) * k, b.z - Math.cos(yaw) * k)) return false; return true; };
+      // 直線方向前面有陸地 → 找最接近的可通行方向繞過去
+      let want = Math.atan2(-dx, -dz);
+      const look = Math.min(d, 12);
+      if (!clear(want, look)) { for (let o = 0.25; o <= 2.6; o += 0.25) { const a1 = want + o, a2 = want - o; const r1 = clear(a1, look), r2 = clear(a2, look); if (r1 || r2) { want = r1 && r2 ? (Math.abs(Math.atan2(Math.sin(a1 - b.yaw), Math.cos(a1 - b.yaw))) < Math.abs(Math.atan2(Math.sin(a2 - b.yaw), Math.cos(a2 - b.yaw))) ? a1 : a2) : r1 ? a1 : a2; break; } } }
+      let dy = want - b.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      // 原地旋轉：角度差大就先停下來轉（轉得比較快），對準了才前進
+      const pivot = Math.abs(dy) > 0.45, rate = pivot ? 2.4 : 1.4;
+      b.yaw += Math.max(-dt * rate, Math.min(dt * rate, dy));
+      const vmax = pivot ? 0 : shipStats().speed * Math.max(0.4, Math.cos(dy));
+      bt.spd += (Math.min(vmax, d * 1.2 + 1) - bt.spd) * Math.min(1, dt * (pivot ? 4 : 1.2));
+      let nx = b.x - Math.sin(b.yaw) * bt.spd * dt, nz = b.z - Math.cos(b.yaw) * bt.spd * dt;
+      let blocked = bt.spd > 0.01 && hit(nx, nz);
+      if (blocked) { bt.spd *= 0.5; nx = b.x; nz = b.z; blocked = false; }   // 前面是陸地：減速、下一幀繼續找路轉向，不直接停船
+      bt.stuckT = Math.hypot(nx - b.x, nz - b.z) < 0.002 && !pivot ? (bt.stuckT || 0) + dt : 0;
+      if (bt.stuckT > 4) { bt.stuckT = 0; blocked = true; toast(t('前面過不去，換個方向試試')); }   // 真的完全卡住才停
       if (S.ring < D.RING_COUNT && Math.hypot(nx, nz) > D.RINGS[S.ring - 1] && Math.hypot(nx, nz) > Math.hypot(b.x, b.z)) {
         blocked = true;
         if (RT.fuelT <= 0) { RT.fuelT = 3; G.UI && G.UI.fuel(); }

@@ -251,6 +251,7 @@ G.I18N.en = {
 "末日前的罐頭，還能吃。": "Pre-apocalypse canned food. Still edible.",
 "材料": "Materials",
 "材料不夠": "Not enough materials",
+"前面過不去，換個方向試試": "Can't get through here. Try another direction.",
 "放大": "Zoom in",
 "縮小": "Zoom out",
 "回到船的位置": "Center on boat",
