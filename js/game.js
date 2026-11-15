@@ -540,8 +540,8 @@ function reel() {
 }
 
 // ---------------- 海怪＋海上 BOSS＋船載武器 ----------------
-const SEA_Y = { shark: -0.15, squid: -1.0, serpent: 0, whitewhale: -0.4, nautilus: -1.4, hydra: -0.5, jelly: -0.3, angler: -0.5, isopod: -0.5 };
-const SEA_BAR = { shark: 3, squid: 5.5, serpent: 3, whitewhale: 3.6, nautilus: 6.2, hydra: 7.5, jelly: 3, angler: 3.2, isopod: 2.6 };
+const SEA_Y = { pirate: -0.2, shark: -0.15, squid: -1.0, serpent: 0, whitewhale: -0.4, nautilus: -1.4, hydra: -0.5, jelly: -0.3, angler: -0.5, isopod: -0.5 };
+const SEA_BAR = { pirate: 12, shark: 3, squid: 5.5, serpent: 3, whitewhale: 3.6, nautilus: 6.2, hydra: 7.5, jelly: 3, angler: 3.2, isopod: 2.6 };
 function makeSea(tp, x, z, lv, sid) {
   const B = D.SEA[tp], boss = !!B.boss, mul = boss ? { hp: 1, dmg: 1 } : D.lvMul(lv), parts = M.mon(tp, lv);
   const m = { t: tp, boss, sid, x, z, hp: Math.round(B.hp * mul.hp), max: Math.round(B.hp * mul.hp), dmg: Math.round(B.dmg * mul.dmg), r: B.r, cd: 1, aggro: boss, parts, yaw: 0, wx: x, wz: z, wt: 0, ph: Math.random() * 6 };
@@ -563,6 +563,13 @@ function seaTick(dt) {
   const ring = W.ringAt(b.x, b.z), lv = Math.min(5, ring), near = dm < 1500 ? 2 : 0;   // 越靠近馬爾地夫怪越多
   const cap = D.SEA_CAP(lv) + near, normal = RT.sea.filter(m => !m.boss).length;
   if (dO > 230 && S.tut >= 4 && dm > 380) { RT.seaT -= dt * (1 + 0.25 * (lv - 1) + near * 0.3); if (RT.seaT <= 0 && normal < cap) { RT.seaT = rnd(28, 55); spawnSea(); } }
+  // 第 13 輪：遊蕩海盜船——沒出現時照時間繞著馬爾地夫巡航，出現後地圖標記跟著船走
+  W.seaBoss.forEach(sb => {
+    if (!sb.roam) return;
+    const live = RT.sea.find(m => m.sid === sb.id);
+    if (live) { sb.x = live.x; sb.z = live.z; return; }
+    const a = now() / 1000 / D.PIRATE.period * Math.PI * 2; sb.x = W.MAL.x + Math.cos(a) * D.PIRATE.orbit; sb.z = W.MAL.z + Math.sin(a) * D.PIRATE.orbit;
+  });
   // 海上 BOSS：開進 BOSS 海域就出現
   W.seaBoss.forEach(sb => {
     if (Math.hypot(sb.x - b.x, sb.z - b.z) > 170 || S.bossT['S' + sb.id] > now() || RT.sea.some(m => m.sid === sb.id)) return;
@@ -574,7 +581,8 @@ function seaTick(dt) {
     if (d > (m.boss ? 400 : 330) || dm < 380) { R.remove(m.parts.g); R.bars.delete(m.bar); R.picks.delete(m.parts.g); RT.sea.splice(i, 1); if (RT.focus === m) RT.focus = null; continue; }
     if (d < 95) m.aggro = true;
     let vx = 0, vz = 0;
-    if (m.aggro) {
+    if (m.t === 'pirate') { const v = pirateTick(m, B, d, dx, dz, dt, ss); vx = v[0]; vz = v[1]; if (S.ship.hp <= 0) { sink(); return; } }
+    else if (m.aggro) {
       if (d > m.r + 3.4) { vx = dx / d * B.spd; vz = dz / d * B.spd; }
       else {
         m.cd -= dt;
@@ -591,7 +599,7 @@ function seaTick(dt) {
     }
     if (m.hp <= 0) continue;
     m.x += vx * dt; m.z += vz * dt;
-    if (vx || vz) m.yaw = Math.atan2(-vx, -vz);
+    if ((vx || vz) && m.t !== 'pirate') m.yaw = Math.atan2(-vx, -vz);
     if (m.aggro && d <= m.r + 3.4) m.yaw = Math.atan2(-dx, -dz);
     const g = m.parts.g, w = W.wave(m.x, m.z, R.t);
     g.position.set(m.x, w + SEA_Y[m.t] + (m.t === 'squid' ? Math.sin(R.t * 2 + m.ph) * 0.4 : 0), m.z); g.rotation.y = m.yaw;
@@ -602,6 +610,38 @@ function seaTick(dt) {
     }
     M.animMon(m.parts, m.t, R.t + m.ph, true, m.cd > B.cd - 0.3 ? 1 : 0);
   }
+}
+// 第 13 輪：海盜船 AI——巡航；開戰後保持距離繞圈，三種武器各自冷卻、預判你的位置開火
+function pirateTick(m, B, d, dx, dz, dt, ss) {
+  const P = D.PIRATE, b = S.boat; let vx, vz;
+  if (!m.aggro) {
+    const a = Math.atan2(m.z - W.MAL.z, m.x - W.MAL.x) + 0.12, tx = W.MAL.x + Math.cos(a) * P.orbit - m.x, tz = W.MAL.z + Math.sin(a) * P.orbit - m.z, td = Math.hypot(tx, tz) || 1;
+    vx = tx / td * B.spd * 0.6; vz = tz / td * B.spd * 0.6;
+  } else {
+    const ux = dx / d, uz = dz / d, fwd = d > P.keep + 10 ? 1 : d < P.keep - 8 ? -0.7 : 0;
+    vx = (ux * fwd - uz * 0.75) * B.spd; vz = (uz * fwd + ux * 0.75) * B.spd;
+    m.wcd = m.wcd || { cannon: 1, harpoon: 2, missile: 4 };
+    const bspd = S.land == null ? RT.boat.spd : 0, bvx = -Math.sin(b.yaw) * bspd, bvz = -Math.cos(b.yaw) * bspd;
+    for (const [k, Wp] of Object.entries(P.wpn)) {
+      const mt = m.parts.mounts && m.parts.mounts[k];
+      if (mt) mt.rotation.y = Math.atan2(-dx, -dz) - m.yaw;
+      m.wcd[k] -= dt; if (d > Wp.range || m.wcd[k] > 0 || S.land != null) continue;
+      m.wcd[k] = Wp.cd * (0.85 + Math.random() * 0.3); RT.combatT = R.t;
+      const from = new T.Vector3(); (mt || m.parts.g).getWorldPosition(from); from.y += 0.8;
+      const fly = d / (k === 'missile' ? 40 : 60), to = V(b.x + bvx * fly, 1, b.z + bvz * fly);
+      R.shot(from, to, k, () => {
+        if (!RT.sea.includes(m) || S.land != null) return;
+        R.burst(to, k === 'harpoon' ? '#c8ccd2' : '#ff9a3a', k === 'missile' ? 16 : 6, k === 'missile' ? 9 : 5);
+        if (Math.hypot(S.boat.x - to.x, S.boat.z - to.z) > Wp.aoe) { R.splash(to); return; }   // 閃過了
+        const dmg = Math.max(1, Math.round(Wp.dmg * (1 - ss.def / (ss.def + 30))));
+        S.ship.hp = Math.max(0, S.ship.hp - dmg); RT.combatT = R.t; R.float(`-${dmg}`, V(S.boat.x, 3, S.boat.z), 'hurt');
+        if (Wp.slow) { RT.boat.spd *= Wp.slow; hint(t('🪝 被海盜的魚叉勾住了！')); }
+        if (S.ship.hp <= 0) sink();
+      });
+    }
+  }
+  let dy = Math.atan2(-vx, -vz) - m.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.yaw += Math.max(-dt * 1.5, Math.min(dt * 1.5, dy));
+  return [vx, vz];
 }
 function sink() {
   clearSea(); stopFish();

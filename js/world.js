@@ -152,6 +152,7 @@ W.gen = function () {
     fillNodes(makeIsland(W.MAL.x + Math.cos(th) * d, W.MAL.z + Math.sin(th) * d, 14 + R() * 6, 'maldives', R), R, 7);
   }
   W.MAL_ID = mal.id;
+  W.seaBoss.push({ id: W.seaBoss.length, t: 'pirate', ring: D.RING_COUNT, roam: true, x: W.MAL.x + D.PIRATE.orbit, z: W.MAL.z });   // 第 13 輪：遊蕩海盜船
   // 第 12 輪：其他遊戲的隱藏故事建築，獨立亂數，放在第 1~4 圈沒有其他東西的島上
   const R2 = rng(91207), free = W.islands.filter(i => !i.starter && !i.goal && i.ring <= 4 && !i.ruin && !i.diesel && !i.boss && !i.merchant).sort(() => R2() - 0.5);
   let rr = 0; const pick = () => { for (let k = 0; k < 4; k++) { const ring = (rr++ % 4) + 1, i = free.findIndex(x => x.ring === ring); if (i >= 0) return free.splice(i, 1)[0]; } return free.shift(); };   // 第 1~4 圈輪流放，每圈約 3 篇

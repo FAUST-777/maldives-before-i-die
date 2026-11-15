@@ -339,6 +339,17 @@ Object.assign(D.SEA, {
 });
 D.BOSS_SEA = { 2: ['whitewhale'], 3: ['nautilus'], 4: ['hydra', 'whitewhale'], 5: ['hydra', 'nautilus', 'hydra'] };
 D.BOSS_RESPAWN = 900000;   // 15 分鐘
+// 第 13 輪：最後一圈的遊蕩海盜船（繞著馬爾地夫巡航，會用砲、魚叉、飛彈遠距離攻擊）
+D.SEA.pirate = { n: '海盜船・黑潮號', boss: true, hp: 15000, dmg: 0, cd: 1, spd: 9, r: 6, drops: { metal: [500, 800], gold: [250, 400], diesel: [1, 2] }, loot: ['tachi', 'moonlight', 'kingring'] };
+D.PIRATE = {
+  orbit: 640, period: 480,      // 繞馬爾地夫的半徑、繞一圈幾秒（安全區 380 以內不會進來）
+  keep: 30,                     // 開戰後保持的距離（繞著你打）
+  wpn: {                        // 射程、冷卻（秒）、傷害（會被船的防禦減免）；砲彈／飛彈會預判你的位置，轉向可以閃
+    cannon: { range: 48, cd: 3.0, dmg: 42, aoe: 4 },
+    harpoon: { range: 32, cd: 2.4, dmg: 26, aoe: 3, slow: 0.25 },   // 魚叉命中：船速剩 25%
+    missile: { range: 80, cd: 7.5, dmg: 80, aoe: 7 },
+  },
+};
 D.SEA_CAP = ring => 1 + ring;   // 越外圈海怪越多
 
 // ---------------- 摸狗連打 ----------------

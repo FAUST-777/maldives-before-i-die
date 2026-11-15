@@ -251,6 +251,8 @@ G.I18N.en = {
 "末日前的罐頭，還能吃。": "Pre-apocalypse canned food. Still edible.",
 "材料": "Materials",
 "材料不夠": "Not enough materials",
+"海盜船・黑潮號": "Pirate Ship: Black Tide",
+"🪝 被海盜的魚叉勾住了！": "🪝 Hooked by a pirate harpoon!",
 "浮空石塔・裂洞觀測紀錄": "Floating Tower: Rift Observation Log",
 "海平面上升的第二年，北方的天空裂開了一道縫。\n裂縫很安靜，只是一直在吸——吸雲、吸雨、吸海水。\n我們算過：如果沒有它，海會比現在再高三百公尺。": "In the second year of the rising sea, the northern sky split open.\nThe rift was quiet. It just kept pulling: clouds, rain, seawater.\nWe ran the numbers. Without it, the sea would be three hundred meters higher.",
 "浮空石塔・攀塔者的手札": "Floating Tower: A Climber's Notes",

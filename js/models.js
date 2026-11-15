@@ -244,6 +244,17 @@ M.boat = function (ship) {
 M.mon = function (type, lv) {
   const g = new T.Group(), body = new T.Group(); g.add(body);
   const parts = { g, body, anim: [] };
+  if (type === 'pirate') { // 第 13 輪：海盜船＝鬼盜船款滿配船隻，放大，加黑帆骷髏旗
+    const L = {}, K = {}; D.SHIP_SLOTS.forEach(k => { L[k] = k === 'hull' ? 5 : 4; K[k] = 3; });
+    const bt = M.boat({ lv: L, look: K }); body.add(bt.g); body.scale.setScalar(1.45); parts.mounts = bt.mounts;
+    cyl(body, 0.12, 0.16, 7, '#2a2024', 0, 4.2, -0.6, 6);
+    const sail = box(body, 3.6, 3.2, 0.06, '#1b171d', 0, 4.8, -0.6); sail.rotation.y = 0.12;
+    add(body, sgeo(0.45, 1), '#ece6d8', 0, 5.0, -0.66);
+    for (const x of [-0.17, 0.17]) add(body, sgeo(0.09), basic('#ff3a3a'), x, 5.05, -1.08);
+    const bn = box(body, 1.2, 0.14, 0.05, '#ece6d8', 0, 4.4, -0.66); bn.rotation.z = 0.5; const bn2 = box(body, 1.2, 0.14, 0.05, '#ece6d8', 0, 4.4, -0.66); bn2.rotation.z = -0.5;
+    const fl = box(body, 1.1, 0.7, 0.03, '#111', 0.6, 7.6, -0.6); fl.rotation.y = 0.3;
+    return parts;
+  }
   if (type === 'crab') {
     const c = lv >= 3 ? '#8a2a4a' : '#c8432b';
     box(body, 1.1, 0.42, 0.8, c, 0, 0.45, 0);
@@ -405,6 +416,7 @@ function newMon(type, body, parts) {
   }
 }
 M.animMon = function (p, type, t, moving, atk) {
+  if (type === 'pirate') return;
   if (p.heads) p.heads.forEach((n, i) => { n.rotation.x = Math.sin(t * 2 + i) * 0.25 - (atk > 0 ? atk * 0.6 : 0); });
   if (['clamspider', 'runbird', 'octo', 'skelpirate', 'mutant', 'werewolf', 'cyclops', 'deathknight', 'pirateking', 'lavagolem'].includes(type)) {
     p.anim.forEach((l, i) => { l.rotation.x = (p.arms && p.arms.includes(l) && atk > 0) ? -1.8 * atk : moving ? Math.sin(t * 9 + i * Math.PI) * 0.6 : 0; });
