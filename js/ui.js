@@ -69,10 +69,18 @@ function marks(cx, x, y, isl, sz) {
   if (isl.boss && !(St().bossT['L' + isl.id] > gm().now())) cx.fillText('👑', x + 2, y - 4);
   if (isl.merchant) cx.fillText('🪙', x + 2, y + sz);
 }
+// 第 9 輪：小地圖縮放（0.5×～4×，記在設定）
+const MZ = [0.5, 1, 2, 4];
+let mzi = (() => { try { const v = (JSON.parse(localStorage.getItem('maldives-settings')) || {}).miniZoom; return MZ.includes(v) ? MZ.indexOf(v) : 1; } catch (e) { return 1; } })();
+function miniZoom(d) {
+  mzi = Math.max(0, Math.min(MZ.length - 1, mzi + d));
+  try { const o = JSON.parse(localStorage.getItem('maldives-settings')) || {}; o.miniZoom = MZ[mzi]; localStorage.setItem('maldives-settings', JSON.stringify(o)); } catch (e) { /* 無痕模式 */ }
+  UI.toast(t('小地圖 {z}×', { z: MZ[mzi] })); minimap();
+}
 function minimap() {
   const cv = $('#mini'), dpr = Math.min(2, window.devicePixelRatio || 1), sz = cv.clientWidth || 110;
   if (cv.width !== sz * dpr) { cv.width = cv.height = sz * dpr; }
-  const cx = cv.getContext('2d'), S = St(), b = S.land != null ? { x: G.RT.p.x, z: G.RT.p.z } : S.boat, sc = sz / 2 / 520;
+  const cx = cv.getContext('2d'), S = St(), b = S.land != null ? { x: G.RT.p.x, z: G.RT.p.z } : S.boat, sc = sz / 2 / 520 * MZ[mzi];
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, sz, sz);
   cx.fillStyle = '#0b2a40'; cx.fillRect(0, 0, sz, sz);
   const P = (x, z) => [sz / 2 + (x - b.x) * sc, sz / 2 + (z - b.z) * sc];
@@ -191,12 +199,12 @@ function renderSheet(force) {
         ${nx ? `<p>${t('升到 Lv{n}：多偵測一圈', { n: lv + 1 })}</p><div class="cost">${costHtml(nx)}</div><div class="brow"><button class="btn primary" data-bact="radarUp" ${gm().has(nx) ? '' : 'disabled'}>📡 ${t('升級')}</button></div>` : `<p class="okc">${t('已經是最高等級')}</p>`}`;
     }
     if (b.t === 'dojo') {
-      h = `<p class="muted small">${t('對著木頭人練功，學會的主動技能會出現在下方按鈕。主角 Lv{n}', { n: S.lv })}</p>` + Object.entries(D.SKILLS).map(([id, Sk]) => {
-        const lv = S.skills[id] || 0, nx = lv + 1, can = nx <= Sk.max, c = can ? D.skillCost(nx) : null, needLv = D.SKILL_LV[nx];
+      h = `<p class="muted small">${t('對著木頭人練功，學會的主動技能會出現在下方按鈕。')}</p>` + Object.entries(D.SKILLS).map(([id, Sk]) => {
+        const lv = S.skills[id] || 0, nx = lv + 1, can = nx <= Sk.max, c = can ? D.skillCost(nx) : null;   // 第 9 輪：不限主角等級
         const v = l => Sk.passive ? Sk.val[l] : Math.round(Sk.mult[l] * 100);
         return `<div class="card"><div class="ic">${Sk.i}</div><div class="tx"><b>${t(Sk.n)} ${lv ? 'Lv' + lv : ''}</b><div class="muted small">${t(Sk.d, { v: v(Math.max(1, lv)) })}</div>
-          ${can ? `<div class="small">${t('下一級：{v}', { v: v(nx) + '%' })}・${t('需要主角 Lv{n}', { n: needLv })}</div><div class="cost">${costHtml(c)}</div>` : `<div class="okc small">${t('已經練到最高級')}</div>`}</div>
-          ${can ? `<button class="btn primary" data-bact="learn" data-arg="${id}" ${S.lv >= needLv && gm().has(c) ? '' : 'disabled'}>${lv ? t('升級') : t('學習')}</button>` : ''}</div>`;
+          ${can ? `<div class="small">${t('下一級：{v}', { v: v(nx) + '%' })}</div><div class="cost">${costHtml(c)}</div>` : `<div class="okc small">${t('已經練到最高級')}</div>`}</div>
+          ${can ? `<button class="btn primary" data-bact="learn" data-arg="${id}" ${gm().has(c) ? '' : 'disabled'}>${lv ? t('升級') : t('學習')}</button>` : ''}</div>`;
       }).join('');
     }
     if (b.t === 'exchange') {
@@ -567,6 +575,7 @@ document.addEventListener('click', e => {
   const d = b.dataset, S = St();
   if (b.id === 'pname') { if (S.created) profile(); return; }
   if (b.id === 'btnSet') { settingsModal(); return; }
+  if (b.dataset.mz) { miniZoom(+b.dataset.mz); return; }
   if (b.id === 'btnMap' || b.id === 'miniBtn') { UI.mapSel = null; mapModal(); return; }
   if ('close' in d) { closeModal(); return; }
   if ('set' in d) { settingsModal(); return; }

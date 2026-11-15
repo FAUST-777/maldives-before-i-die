@@ -263,3 +263,8 @@ button.bar::after { content: '▶'; position: absolute; right: 5px; top: 0; font
   #sheet { left: auto; width: 360px; top: 8px; max-height: none; }
   .mcols { grid-template-columns: 220px 1fr 220px; grid-template-rows: none; }
 }
+
+/* 第 9 輪：小地圖縮放按鈕 */
+.miniwrap { position: relative; line-height: 0; }
+.minizoom { position: absolute; left: 4px; bottom: 4px; display: flex; flex-direction: column; gap: 3px; }
+.minizoom button { width: 24px; height: 24px; padding: 0; border: 2px solid var(--ink); background: rgba(255,255,255,.85); color: var(--ink); font-weight: 900; font-size: 15px; line-height: 1; }

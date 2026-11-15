@@ -251,6 +251,8 @@ G.I18N.en = {
 "末日前的罐頭，還能吃。": "Pre-apocalypse canned food. Still edible.",
 "材料": "Materials",
 "材料不夠": "Not enough materials",
+"小地圖 {z}×": "Minimap {z}×",
+"對著木頭人練功，學會的主動技能會出現在下方按鈕。": "Train on the dummy. Learned active skills appear as buttons below.",
 "材料轉換": "Convert materials",
 "材質": "Material",
 "柯基": "Corgi",

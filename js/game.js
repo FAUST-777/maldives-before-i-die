@@ -705,6 +705,7 @@ function gather(L, i, ss) {
   const n = L.isl.nodes[i], ND = D.NODES[n.k], bag = {};
   Object.entries(ND.give).forEach(([k, [a, b]]) => { bag[k] = ri(a, b) + (ss.mood === 'hi' ? 2 : 0); });
   (ND.extra || []).forEach(([k, p, c]) => { if (Math.random() < p) bag[k] = (bag[k] || 0) + c; });
+  for (const k in bag) bag[k] *= D.GATHER_MULT;
   islS(L.isl.id).n[i] = now() + D.NODE_RESPAWN;
   L.nodes[i].visible = false;
   R.burst(V(n.x, 1.5, n.z), n.k === 'rock' ? '#9aa0a6' : n.k === 'scrap' ? '#8a5a3a' : '#5cae48', 6, 4);
@@ -827,7 +828,6 @@ function skill(k) {
 }
 function learnSkill(k) {
   const Sk = D.SKILLS[k], lv = S.skills[k] || 0; if (lv >= Sk.max) return;
-  if (S.lv < D.SKILL_LV[lv + 1]) { toast(t('要主角 Lv{n} 才能學', { n: D.SKILL_LV[lv + 1] }), 'bad'); return; }
   const c = D.skillCost(lv + 1); if (!has(c)) { toast(t('材料不夠'), 'bad'); return; }
   pay(c); S.skills[k] = lv + 1;
   toast(t('🥋 學會了 {n} Lv{l}！', { n: t(Sk.n), l: lv + 1 }), 'good'); save();
