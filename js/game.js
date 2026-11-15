@@ -60,8 +60,8 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // ---------------- 能力值、等級 ----------------
 function stats() {
-  const o = { atk: 4 + (S.lv - 1) * D.LV.atk, def: 0, hp: 100 + (S.lv - 1) * D.LV.hp, spd: 0, moodRes: 0, pet: 0, dr: 0, bossDmg: 0 };
-  D.SLOTS.forEach(sl => { const e = D.EQUIP[S.gear[sl]]; if (!e || sl === 'head') return; ['atk', 'def', 'hp', 'spd', 'moodRes', 'pet', 'dr', 'bossDmg'].forEach(k => { o[k] += e[k] || 0; }); });
+  const o = { atk: 4 + (S.lv - 1) * D.LV.atk, def: 0, hp: 100 + (S.lv - 1) * D.LV.hp, spd: 0, moodRes: 0, pet: 0, dr: 0, bossDmg: 0, regen: 0 };
+  D.SLOTS.forEach(sl => { const e = D.EQUIP[S.gear[sl]]; if (!e || sl === 'head') return; ['atk', 'def', 'hp', 'spd', 'moodRes', 'pet', 'dr', 'bossDmg', 'regen'].forEach(k => { o[k] += e[k] || 0; }); });
   o.hp += (S.lore || []).reduce((s, k) => s + ((D.LORE[k] && D.LORE[k].hp) || 0), 0);   // 第 12 輪：其他遊戲隱藏故事，每篇 +5
   o.maxHp = o.hp;
   o.dodge = D.SKILLS.dodge.val[S.skills.dodge || 0];
@@ -181,6 +181,12 @@ function loadIsl(isl) {
     MD.trav.g.position.set(np.x, W.GRASS_Y, np.z); MD.trav.spr.userData.pick = { kind: 'npc', isl }; L.g.add(MD.trav.g);
     const pm = M.paramon(); pm.position.set(np.x + 1.4, W.GRASS_Y + 1.5, np.z); pm.userData.y0 = pm.position.y; pm.userData.pick = { kind: 'npc', isl }; L.g.add(pm); RT.paramon = pm;
     const lab = M.label(t('旅行者與派拉蒙'), { h: 0.6 }); lab.position.set(np.x + 0.7, W.GRASS_Y + 3.6, np.z); L.g.add(lab);
+  }
+  if (isl.teacher && isl.npc) { // 第 16 輪：復興美工科老師
+    const np = isl.npc;
+    if (!MD.teach) { G.RIG.SCALE = 1; const sh = G.RIG.sheet({ gender: 'f', hairStyle: 'long', hair: '#2b2622', skin: '#f1c9a0', cls: 'villager', hw: 'shades', armor: { v: 0, color: '#6d4c8a' }, boots: { v: 0, color: '#3a2a22' } }), tot = Math.round(sh.canvas.width / sh.fw); MD.teach = R.sprite({ canvas: sh.canvas, total: tot, fw: sh.fw, fh: sh.fh }, 2.9, G.RIG.ORIGIN_Y); MD.teach.frames = {}; Object.entries(sh.frames).forEach(([a, xs]) => { MD.teach.frames[a] = xs.map(x => Math.round(x / sh.fw)); }); }
+    MD.teach.g.position.set(np.x, W.GRASS_Y, np.z); MD.teach.spr.userData.pick = { kind: 'npc', isl }; L.g.add(MD.teach.g);
+    const lab = M.label(t('復興美工科老師'), { h: 0.6 }); lab.position.set(np.x, W.GRASS_Y + 3.6, np.z); L.g.add(lab);
   }
   if (isl.goal) {
     const v = M.villa(); v.position.set(isl.x, W.GRASS_Y - 0.1, isl.z - 2); L.g.add(v); RT.villa = v;
@@ -402,6 +408,7 @@ function survive(dt) {
   if (S.land == null) S.mood = Math.min(100, S.mood + dt * shipStats().mood / 60);
   if (S.sup <= 0) S.hp -= dt * 0.6;
   if (S.sup > 40 && S.mood >= D.MOOD_LO && S.hp < st.maxHp) S.hp = Math.min(st.maxHp, S.hp + dt * 0.4);
+  if (st.regen && S.hp > 0 && S.hp < st.maxHp) S.hp = Math.min(st.maxHp, S.hp + dt * st.regen);   // 第 16 輪：GPU算力
   RT.petCd = Math.max(0, RT.petCd - dt); RT.spamT -= dt; if (RT.spamT <= 0) RT.spam = 0;
   if (S.mood < 40 && (RT.moodHint -= dt) <= 0) { RT.moodHint = 90; toast(t('🐱 船長：你看起來心情不好……摸摸{d}吧！', { d: S.dog.name })); }
   if (S.hp <= 0) {
@@ -726,7 +733,7 @@ function landTick(dt) {
         else if (a.kind === 'ruin') { setAct(null); investigate(); }
         else if (a.kind === 'diesel') { setAct(null); takeDiesel(L); }
         else if (a.kind === 'merchant') { setAct(null); G.UI.shop(); }
-        else if (a.kind === 'npc') { setAct(null); G.UI.npcTalk(0, isl.starter ? 'traveler' : 'hunter'); }
+        else if (a.kind === 'npc') { setAct(null); G.UI.npcTalk(0, isl.starter ? 'traveler' : isl.teacher ? 'teacher' : 'hunter'); }
         else if (a.kind === 'boat') { setAct(null); board(); return; }
       }
     }
@@ -907,6 +914,7 @@ function animAll(dt) {
   if (MD.dm) MD.dm.setFrame(MD.dm.frames[dg.anim][frameOf(G.PETS.DOG_ANIMS, dg.anim, dg.anim === 'attack' ? dg.at : R.t)], R.facingLeft(dg.dx, dg.dz));
   if (MD.trav) MD.trav.setFrame(MD.trav.frames.idle[frameOf(G.RIG.ANIMS, 'idle', R.t + 0.5)], RT.p.x < MD.trav.g.position.x);
   if (RT.paramon && RT.paramon.parent) { const pm = RT.paramon; pm.position.y = pm.userData.y0 + Math.sin(R.t * 2.2) * 0.25; pm.rotation.y = Math.atan2(-(RT.p.x - pm.position.x), -(RT.p.z - pm.position.z)); pm.userData.body.rotation.z = Math.sin(R.t * 1.7) * 0.08; }
+  if (MD.teach) MD.teach.setFrame(MD.teach.frames.idle[frameOf(G.RIG.ANIMS, 'idle', R.t + 1.1)], RT.p.x < MD.teach.g.position.x);
   if (MD.hunter) MD.hunter.setFrame(MD.hunter.frames.idle[frameOf(G.RIG.ANIMS, 'idle', R.t)], RT.p.x < MD.hunter.g.position.x);
   if (RT.villa && RT.villa.parent) RT.villa.userData.neon.forEach((m, i) => { m.material.color.setHSL(((R.t * 0.15 + i * 0.07) % 1), 1, 0.6); });
   if (MD.cm) MD.cm.setFrame(frameOf(G.PETS.CAT_ANIMS, 'idle', R.t), R.facingLeft(-Math.sin(S.boat.yaw), -Math.cos(S.boat.yaw)));
@@ -947,6 +955,7 @@ function placeValid(tp, x, z) {
   if (isl.nodes.some(n => Math.hypot(n.x - x, n.z - z) < B.r + 1.1)) return '有樹或石頭擋住';
   if (isl.ruin && Math.hypot(isl.ruin.x - x, isl.ruin.z - z) < B.r + 5) return '廢墟旁邊不能蓋';
   if (isl.starter && isl.npc && Math.hypot(isl.npc.x - x, isl.npc.z - z) < B.r + 3) return '旅行者旁邊不能蓋';
+  if (isl.teacher && isl.npc && Math.hypot(isl.npc.x - x, isl.npc.z - z) < B.r + 3) return '老師旁邊不能蓋';
   if (isl.merchant && Math.hypot(isl.merchant.x - x, isl.merchant.z - z) < B.r + 4) return '商人擺攤的地方不能蓋';
   if (isl.diesel && !st.dsl && Math.hypot(isl.diesel.x - x, isl.diesel.z - z) < B.r + 2.5) return '柴油桶擋住了';
   if (Math.hypot(S.landAt.x - x, S.landAt.z - z) < B.r + 1.5) return '別擋住上岸的地方';

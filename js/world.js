@@ -158,6 +158,10 @@ W.gen = function () {
   const R2 = rng(91207), free = W.islands.filter(i => !i.starter && !i.goal && i.ring <= 4 && !i.ruin && !i.diesel && !i.boss && !i.merchant).sort(() => R2() - 0.5);
   let rr = 0; const pick = () => { for (let k = 0; k < 4; k++) { const ring = (rr++ % 4) + 1, i = free.findIndex(x => x.ring === ring); if (i >= 0) return free.splice(i, 1)[0]; } return free.shift(); };   // 第 1~4 圈輪流放，每圈約 3 篇
   D.LORE.forEach((L, k) => { if (!L.series) return; const isl = pick(); if (!isl) return; const p = clearSpot(isl, R2, 0.2, 8); isl.ruin = Object.assign(p, { lore: k, kind: L.ruin }); });
+  // 第 16 輪：復興美工科老師，隨機一座第 1~4 圈沒有其他東西的島
+  { const R3 = rng(52031), cand = W.islands.filter(i => !i.starter && !i.goal && i.ring >= 1 && i.ring <= 4 && !i.ruin && !i.diesel && !i.boss && !i.merchant && i.r >= 14);
+    const isl = cand[Math.floor(R3() * cand.length)];
+    if (isl) { const p = clearSpot(isl, R3, 0.15, 6); isl.teacher = true; isl.npc = { x: p.x, z: p.z }; } }
 };
 W.gen();
 })();

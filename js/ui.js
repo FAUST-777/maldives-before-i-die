@@ -28,7 +28,7 @@ UI.busy = () => !$('#modal').hidden || (!$('#menu').hidden && UI.menu !== 'ship'
 const iname = k => t(D.ITEMS[k].n);
 const costHtml = cost => Object.entries(cost || {}).map(([k, n]) => { const h = St().inv[k] || 0; return `<span class="${h >= n ? 'ok' : 'no'}">${D.ITEMS[k].i}${iname(k)} ${h}/${n}</span>`; }).join(' ');
 const fmtT = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const statTxt = e => [e.atk ? t('攻擊 +{n}', { n: e.atk }) : '', e.def ? t('防禦 +{n}', { n: e.def }) : '', e.hp ? t('生命 +{n}', { n: e.hp }) : '', e.spd ? t('移動 +{n}%', { n: e.spd }) : '', e.moodRes ? t('情緒下降 -{n}%', { n: e.moodRes }) : '', e.pet ? t('摸狗加成 +{n}%', { n: e.pet }) : '', e.dr ? t('被傷害 -{n}%', { n: e.dr }) : '', e.bossDmg ? t('對 BOSS 傷害 +{n}%', { n: e.bossDmg }) : ''].filter(Boolean).join('・') || t('外觀');
+const statTxt = e => [e.atk ? t('攻擊 +{n}', { n: e.atk }) : '', e.def ? t('防禦 +{n}', { n: e.def }) : '', e.hp ? t('生命 +{n}', { n: e.hp }) : '', e.spd ? t('移動 +{n}%', { n: e.spd }) : '', e.moodRes ? t('情緒下降 -{n}%', { n: e.moodRes }) : '', e.pet ? t('摸狗加成 +{n}%', { n: e.pet }) : '', e.dr ? t('被傷害 -{n}%', { n: e.dr }) : '', e.bossDmg ? t('對 BOSS 傷害 +{n}%', { n: e.bossDmg }) : '', e.regen ? t('🖥️ GPU算力：生命每秒 +{n}', { n: e.regen }) : ''].filter(Boolean).join('・') || t('外觀');
 const dollC = new Map();
 function dollImg(look, h) { try { const k = JSON.stringify(look); if (!dollC.has(k)) { if (dollC.size > 30) dollC.delete(dollC.keys().next().value); dollC.set(k, G.RIG.doll(look).toDataURL()); } return `<img class="doll" style="height:${h}px" src="${dollC.get(k)}" alt="">`; } catch (e) { return ''; } }
 const hwIcon = k => { try { return `<img class="pxi" src="${G.RIG.hwIcon(k)}" alt="">`; } catch (e) { return '🎩'; } };
@@ -229,12 +229,12 @@ UI.shop = function () {
 };
 
 // ---------------- 馬爾地夫 NPC：艾路貓與獵人 ----------------
-const NPC_ICON = { '艾路貓': '🐱', '獵人': '🗡️', '旅行者': '🧭', '派拉蒙': '✨' };
+const NPC_ICON = { '艾路貓': '🐱', '獵人': '🗡️', '旅行者': '🧭', '派拉蒙': '✨', '復興美工科老師': '🎨' };
 UI.npcTalk = function (i = 0, k) {
   if (k) UI.npcK = k;
-  const trav = UI.npcK === 'traveler', L = trav ? D.TRAVELER_TALK : D.NPC_TALK, [who, line] = L[i], last = i >= L.length - 1;
+  const trav = UI.npcK === 'traveler', tch = UI.npcK === 'teacher', L = trav ? D.TRAVELER_TALK : tch ? D.TEACHER_TALK : D.NPC_TALK, [who, line] = L[i], last = i >= L.length - 1;
   modal(`<div class="story"><div class="pg">${NPC_ICON[who] || '💬'} <b>${t(who)}</b>　${i + 1}/${L.length}</div><p class="line">${esc(t(line))}</p>
-    <div class="brow">${last ? `<button class="btn primary" data-close>${t(trav ? '謝謝，一路順風' : '謝謝你們')}</button>` : `<button class="btn" data-close>${t('離開')}</button><button class="btn primary" data-npcnext="${i + 1}">${t('下一句 ▶')}</button>`}</div></div>`);
+    <div class="brow">${last ? `<button class="btn primary" data-close>${t(trav ? '謝謝，一路順風' : tch ? '老師，我會的' : '謝謝你們')}</button>` : `<button class="btn" data-close>${t('離開')}</button><button class="btn primary" data-npcnext="${i + 1}">${t('下一句 ▶')}</button>`}</div></div>`);
   if (last) { gm().addMood(5); const S = St(); if (trav && !S.travGift) { S.travGift = true; gm().give(D.TRAVELER_GIFT); gm().save(); } }
 };
 
@@ -255,7 +255,7 @@ function statusPanel() {
     <div class="srow"><span>${t('情緒')}</span><b>${Math.ceil(S.mood)} ${st.mood === 'hi' ? '😄' : st.mood === 'lo' ? '😢' : '🙂'}</b></div>
     <div class="srow"><span>${t('攻擊')}</span><b>${st.atkFinal}</b></div>
     <div class="srow"><span>${t('防禦')}</span><b>${st.def}</b></div><div class="srow"><span>${t('移動')}</span><b>+${st.spd}%</b></div><div class="srow"><span>${t('閃避')}</span><b>${st.dodge}%</b></div>
-    ${st.dr ? `<div class="srow"><span>${t('被傷害')}</span><b>-${st.dr}%</b></div>` : ''}${st.bossDmg ? `<div class="srow"><span>${t('對 BOSS 傷害')}</span><b>+${st.bossDmg}%</b></div>` : ''}
+    ${st.dr ? `<div class="srow"><span>${t('被傷害')}</span><b>-${st.dr}%</b></div>` : ''}${st.bossDmg ? `<div class="srow"><span>${t('對 BOSS 傷害')}</span><b>+${st.bossDmg}%</b></div>` : ''}${st.regen ? `<div class="srow"><span>🖥️ ${t('每秒回血')}</span><b>+${st.regen}</b></div>` : ''}
     <div class="srow"><span>🪵🪨🔩🪙</span><b>${S.inv.wood || 0}/${S.inv.stone || 0}/${S.inv.metal || 0}/${S.inv.gold || 0}</b></div>`;
 }
 const li = (tab, id, html) => `<button class="li ${UI.sel[tab] === id ? 'on' : ''}" data-msel="${id}">${html}</button>`;
@@ -333,7 +333,8 @@ function mapModal() {
   const S = St(), flags = Object.keys(S.isl).filter(id => S.isl[id].flag).map(Number), sel = UI.mapSel;
   const nm = isl => isl.starter ? t('新手島') : isl.type === 'maldives' ? t('馬爾地夫') : isl.merchant ? t('神秘商人之島') : t('島 #{n}', { n: isl.id });
   // 第 14 輪：有隱藏故事的島在傳送清單標註（未調查／已讀＋系列名）
-  const loreTag = isl => { if (!isl.ruin) return ''; const L = D.LORE[isl.ruin.lore], rd = (S.isl[isl.id] || {}).lore; return `・📜${t(D.LORE_SERIES[L.series || 'main'])}${rd ? '✔' : t('（未調查）')}`; };
+  const loreTag = isl => (isl.teacher ? `・🎨${t('復興商工')}` : '') + loreTag0(isl);
+  const loreTag0 = isl => { if (!isl.ruin) return ''; const L = D.LORE[isl.ruin.lore], rd = (S.isl[isl.id] || {}).lore; return `・📜${t(D.LORE_SERIES[L.series || 'main'])}${rd ? '✔' : t('（未調查）')}`; };
   modal(`<h2>🗺 ${t('地圖')}</h2><p class="muted small">${S.land == null ? t('點地圖上的位置，船就會開過去。＋／－（滾輪、雙指）縮放，放大後可拖曳。') : t('在島上不能開船；可以用旗子傳送。')}${t('虛線是每一圈的邊界。')}${gm().radarLv() ? t('📡 雷達偵測到第 {n} 圈。', { n: gm().radarLv() }) : ''}</p>
     <div class="mapwrap"><canvas id="bigmap"></canvas><div class="mapzoom"><button data-mapz="1" title="${t('放大')}">＋</button><button data-mapz="-1" title="${t('縮小')}">－</button><button data-mapz="0" title="${t('回到船的位置')}">⌖</button></div></div>
     <div class="lh">🚩 ${t('插過旗的島（先選，再按傳送）')}</div>
