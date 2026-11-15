@@ -251,6 +251,7 @@ G.I18N.en = {
 "末日前的罐頭，還能吃。": "Pre-apocalypse canned food. Still edible.",
 "材料": "Materials",
 "材料不夠": "Not enough materials",
+"（未調查）": " (unread)",
 "海盜船・黑潮號": "Pirate Ship: Black Tide",
 "🪝 被海盜的魚叉勾住了！": "🪝 Hooked by a pirate harpoon!",
 "浮空石塔・裂洞觀測紀錄": "Floating Tower: Rift Observation Log",

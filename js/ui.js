@@ -330,11 +330,13 @@ function renderMenu() {
 function mapModal() {
   const S = St(), flags = Object.keys(S.isl).filter(id => S.isl[id].flag).map(Number), sel = UI.mapSel;
   const nm = isl => isl.starter ? t('新手島') : isl.type === 'maldives' ? t('馬爾地夫') : isl.merchant ? t('神秘商人之島') : t('島 #{n}', { n: isl.id });
+  // 第 14 輪：有隱藏故事的島在傳送清單標註（未調查／已讀＋系列名）
+  const loreTag = isl => { if (!isl.ruin) return ''; const L = D.LORE[isl.ruin.lore], rd = (S.isl[isl.id] || {}).lore; return `・📜${t(D.LORE_SERIES[L.series || 'main'])}${rd ? '✔' : t('（未調查）')}`; };
   modal(`<h2>🗺 ${t('地圖')}</h2><p class="muted small">${S.land == null ? t('點地圖上的位置，船就會開過去。＋／－（滾輪、雙指）縮放，放大後可拖曳。') : t('在島上不能開船；可以用旗子傳送。')}${t('虛線是每一圈的邊界。')}${gm().radarLv() ? t('📡 雷達偵測到第 {n} 圈。', { n: gm().radarLv() }) : ''}</p>
     <div class="mapwrap"><canvas id="bigmap"></canvas><div class="mapzoom"><button data-mapz="1" title="${t('放大')}">＋</button><button data-mapz="-1" title="${t('縮小')}">－</button><button data-mapz="0" title="${t('回到船的位置')}">⌖</button></div></div>
     <div class="lh">🚩 ${t('插過旗的島（先選，再按傳送）')}</div>
-    <div class="flags">${flags.length ? flags.map(id => { const isl = W.islands[id]; return `<button class="btn sm ${sel === id ? 'on' : ''}" data-mapsel="${id}">${nm(isl)}・${t('第{n}圈', { n: isl.ring })}${S.isl[id].b.length ? `・🏠${S.isl[id].b.length}` : ''}</button>`; }).join('') : `<p class="muted small">${t('還沒有插旗。上岸就會自動插旗。')}</p>`}</div>
-    <div class="brow">${sel != null ? `<button class="btn good big" data-tp="${sel}">🌀 ${t('傳送到「{n}」', { n: nm(W.islands[sel]) })}</button>` : ''}<button class="btn" data-close>${t('關閉')}</button></div>`);
+    <div class="flags">${flags.length ? flags.map(id => { const isl = W.islands[id]; return `<button class="btn sm ${sel === id ? 'on' : ''}" data-mapsel="${id}">${nm(isl)}・${t('第{n}圈', { n: isl.ring })}${loreTag(isl)}${S.isl[id].b.length ? `・🏠${S.isl[id].b.length}` : ''}</button>`; }).join('') : `<p class="muted small">${t('還沒有插旗。上岸就會自動插旗。')}</p>`}</div>
+    <div class="brow">${sel != null ? `<button class="btn good big" data-tp="${sel}">🌀 ${t('傳送到「{n}」', { n: nm(W.islands[sel]) + loreTag(W.islands[sel]) })}</button>` : ''}<button class="btn" data-close>${t('關閉')}</button></div>`);
   drawMap();
 }
 // 第 10 輪：展開地圖可縮放（＋／－、滾輪、雙指）＋拖曳移動
