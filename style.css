@@ -82,7 +82,8 @@ button.bar::after { content: '▶'; position: absolute; right: 5px; top: 0; font
   font-size: 12px; font-weight: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .abtn b { font-size: 24px; line-height: 1; }
 .abtn.hot { background: var(--coral); color: #2a0a00; animation: pulse 1s steps(2) infinite; }
-.abtn.sk { background: #2a4d7a; } .abtn.sk.cd { opacity: .55; }
+.abtn.sk { background: #2a4d7a; }
+.abr { display: none; } .abtn.sk.cd { opacity: .55; }
 @keyframes pulse { 50% { background: #ffa080; } }
 
 /* 釣魚、建造位置 */
@@ -199,10 +200,12 @@ button.bar::after { content: '▶'; position: absolute; right: 5px; top: 0; font
 .shipline { margin: 0 0 6px; color: #7cf0d0; font-weight: 800; }
 
 /* 裝備（暗黑破壞神式：人物在中間、裝備格圍一圈） */
-.eqwrap { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(300px, 460px) 1fr; gap: 14px; padding: 8px 14px calc(14px + env(safe-area-inset-bottom)); touch-action: pan-y; }
-.eqgrid { display: grid; grid-template-columns: 1fr 1.4fr 1fr; grid-template-rows: auto auto auto; grid-template-areas: ". head ." "weapon doll body" "acc doll feet"; gap: 10px; align-items: center; justify-items: center;
+.eqwrap { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(300px, 420px) 1fr; align-items: start; align-content: start; gap: 14px; padding: 8px 14px calc(14px + env(safe-area-inset-bottom)); touch-action: pan-y; }
+.eqgrid { display: grid; grid-template-columns: auto minmax(110px, 170px) auto; grid-template-rows: auto auto auto; grid-template-areas: ". head ." "weapon doll body" "acc doll feet"; gap: 6px 10px; align-items: center; justify-items: center; justify-content: center; align-content: start; align-self: start;
   background: radial-gradient(circle at 50% 55%, #24507a 0, #102438 70%); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 12px; }
-.eqdoll { grid-area: doll; } .eqdoll .doll { max-width: 100%; height: auto; max-height: 230px; }
+.eqdoll { grid-area: doll; align-self: stretch; display: flex; align-items: center; justify-content: center; min-width: 0; }
+.eqdoll .doll { display: block; width: 100%; height: auto !important; max-height: 210px; object-fit: contain; }
+.doll { object-fit: contain; }
 .eqbox { width: 84px; height: 84px; background: #0a1724; border: 3px solid #4a6a88; box-shadow: inset 0 0 0 2px #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
 .eqbox .pxi { width: 54px; height: 54px; } .eqbox .emo { font-size: 38px; line-height: 1; }
 .eqbox small { font-size: 11px; color: var(--muted); }
@@ -233,7 +236,10 @@ button.bar::after { content: '▶'; position: absolute; right: 5px; top: 0; font
 
 /* 手機 */
 @media (max-width: 899px) {
-  .mcols { grid-template-columns: 1fr; grid-template-rows: minmax(120px, 32vh) auto auto; overflow-y: auto; }
+  .mcols { grid-template-columns: 1fr; grid-template-rows: minmax(240px, 46vh) auto auto; overflow-y: auto; }
+  .mlist .li { min-height: 44px; padding: 9px 10px; font-size: 15px; }
+  #hudL .bar { width: min(42vw, 170px); }
+  .abr { display: block; flex-basis: 100%; height: 0; }
   .mdetail, .mstat { overflow: visible; }
   .mtitle { font-size: 20px; padding-top: 6px; }
   .eqwrap { grid-template-columns: 1fr; }

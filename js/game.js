@@ -451,9 +451,11 @@ function boatTick(dt) {
       bt.spd += (Math.min(vmax, d * 1.2 + 1) - bt.spd) * Math.min(1, dt * 1.2);
       const nx = b.x - Math.sin(b.yaw) * bt.spd * dt, nz = b.z - Math.cos(b.yaw) * bt.spd * dt;
       let blocked = false;
-      for (const L of RT.loaded.values()) { const e = W.edge(L.isl, nx, nz); if (e.d < e.R + 3.5) { blocked = true; break; } }
-      if (Math.hypot(nx - W.T101.x, nz - W.T101.z) < W.T101.r + 3) blocked = true;
-      if (W.landmarks.some(l => Math.hypot(nx - l.x, nz - l.z) < l.r + 3)) blocked = true;
+      // 擋住：會撞上島／101／地標；但已經卡在裡面時，往外開的方向放行（避免卡死）
+      const into = (cx, cz, lim) => { const d1 = Math.hypot(nx - cx, nz - cz); return d1 < lim && d1 <= Math.hypot(b.x - cx, b.z - cz); };
+      for (const L of RT.loaded.values()) { const e = W.edge(L.isl, nx, nz); if (e.d < e.R + 3.5 && into(L.isl.x, L.isl.z, e.R + 3.5)) { blocked = true; break; } }
+      if (into(W.T101.x, W.T101.z, W.T101.r + 3)) blocked = true;
+      if (W.landmarks.some(l => into(l.x, l.z, l.r + 3))) blocked = true;
       if (S.ring < D.RING_COUNT && Math.hypot(nx, nz) > D.RINGS[S.ring - 1] && Math.hypot(nx, nz) > Math.hypot(b.x, b.z)) {
         blocked = true;
         if (RT.fuelT <= 0) { RT.fuelT = 3; G.UI && G.UI.fuel(); }
@@ -1060,6 +1062,26 @@ function placeBoatAt(isl) {
   R.cam.tx = p.x; R.cam.tz = p.z;
   stream(true);
 }
+// 卡點：把船移到附近空曠的海面（設定裡的按鈕）
+function seaFree(x, z) {
+  if (W.islands.some(i => { const e = W.edge(i, x, z); return e.d < e.R + 9; })) return false;
+  if (Math.hypot(x - W.T101.x, z - W.T101.z) < W.T101.r + 6) return false;
+  if (W.landmarks.some(l => Math.hypot(x - l.x, z - l.z) < l.r + 6)) return false;
+  if (S.ring < D.RING_COUNT && Math.hypot(x, z) > D.RINGS[S.ring - 1] - 6) return false;
+  return true;
+}
+function unstuck() {
+  if (S.land != null) board();
+  stopFish(); clearSea();
+  const b = S.boat; let p = null;
+  for (let r = 6; r <= 400 && !p; r += 6) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r; if (seaFree(x, z)) { p = { x, z }; break; } }
+  if (!p) p = { x: 0, z: 40 };
+  b.x = p.x; b.z = p.z; RT.boat.dest = null; RT.boat.spd = 0;
+  R.cam.tx = p.x; R.cam.tz = p.z;
+  stream(true); seatAll(); save();
+  toast(t('🛟 船已移到附近的空曠海面'), 'good');
+  G.UI && G.UI.refresh();
+}
 function teleport(id) {
   if (S.land != null) board();
   stopFish(); clearSea();
@@ -1087,7 +1109,7 @@ function tutCheck() {
 
 // ---------------- 對外 ----------------
 G.game = {
-  get S() { return S; }, newSave, save, has, pay, give, maxHp, boatMax, stats, shipStats, hour, day, isNight, canLand, land, board, tap, sailTo, fishStart, stopFish, reel,
+  get S() { return S; }, newSave, save, has, pay, give, maxHp, boatMax, stats, shipStats, hour, day, isNight, canLand, land, board, unstuck, tap, sailTo, fishStart, stopFish, reel,
   placeStart, placeOk, placeCancel, B_ACT, filterCount, cropStage, animals, craftEquip, craftExtra, craftDiesel, equip, shipUp, shipLook, atDock, eat, eatBest, pet, plantFlag, teleport, nearRuin, investigate,
   useDiesel, dieselLeft, rigLook, rebuildPerson, rebuildDog, rebuildBoat, islS, curIsl, stream, now, creatorFocus, addMood, gainXP, skill, learnSkill, radarLv, setFlagStyle,
   marketInit, shopStock, shopBuy, gainEquip, flagAll,

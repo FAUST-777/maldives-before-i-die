@@ -109,7 +109,7 @@ function actions() {
   } else {
     const st = gm().islS(S.land), ruin = gm().nearRuin();
     const sk = ['spin', 'wave'].filter(k => S.skills[k] > 0).map(k => { const cd = RT.sk[k]; return `<button class="abtn sk ${cd > 0 ? 'cd' : ''}" data-skill="${k}"><b>${D.SKILLS[k].i}</b>${cd > 0 ? Math.ceil(cd) + 's' : t(D.SKILLS[k].n)}</button>`; }).join('');
-    h = `${sk}<button class="abtn" data-sheet="build"><b>🏗</b>${t('建造')}</button>
+    h = `${sk ? sk + '<i class="abr"></i>' : ''}<button class="abtn" data-sheet="build"><b>🏗</b>${t('建造')}</button>
       ${ruin ? `<button class="abtn ${st.lore ? '' : 'hot'}" data-ruin><b>🔍</b>${t('調查')}</button>` : ''}
       ${petB}${menuB}<button class="abtn" data-board><b>⛵</b>${t('回船')}</button>`;
   }
@@ -183,7 +183,7 @@ function renderSheet(force) {
       h = `<p>${B.i} ×<b>${b.n}</b>（${t('最多 {n}', { n: D.ANIMAL.max })}）・${egg.i}${t(egg.n)} <b>${e}/${D.ANIMAL.eggCap}</b></p><p class="muted small">${t('兩隻以上會慢慢繁殖。')}</p>
         <div class="brow"><button class="btn primary" data-bact="eggs" ${e ? '' : 'disabled'}>${t('撿蛋')}</button><button class="btn" data-bact="addPet" ${b.n < D.ANIMAL.max && gm().has(D.ANIMAL.addCost) ? '' : 'disabled'}>${t('抓一隻來養（🪵10）')}</button><button class="btn danger" data-bact="kill" ${b.n ? '' : 'disabled'}>${t('宰一隻（🍖+2）')}</button></div>`;
     }
-    if (b.t === 'house') h = `<p>${t('生命 {a}/{b}・情緒 {c}', { a: Math.ceil(S.hp), b: gm().maxHp(), c: Math.ceil(S.mood) })}</p><p class="muted small">${gm().isNight() ? t('現在是晚上，可以一覺睡到天亮。') : t('休息一下就能回滿生命、心情變好。')}</p><div class="brow"><button class="btn primary big" data-bact="rest">${gm().isNight() ? t('😴 睡到天亮') : t('😌 休息')}</button></div>`;
+    if (b.t === 'house') h = `<p>${t('生命 {a}/{b}・情緒 {c}', { a: Math.ceil(S.hp), b: gm().maxHp(), c: Math.ceil(S.mood) })}</p><p class="muted small">${gm().isNight() ? t('現在是晚上，可以一覺睡到天亮。') : t('休息一下就能回滿生命、心情變好。')}</p><div class="brow"><button class="btn primary big" data-bact="rest">${gm().isNight() ? t('😴 睡到天亮') : t('😌 休息')}</button></div><div class="brow"><button class="btn" data-flagedit="house">🚩 ${t('更改旗子')}</button></div>`;
     if (b.t === 'dock') h = `<p>${t('靠在這座島時，可以在「🎒 選單 → 船隻」升級船的每個部位。')}</p><div class="brow"><button class="btn" data-bact="fix" ${S.ship.hp >= gm().boatMax() ? 'disabled' : ''}>🔧 ${t('免費修船')}</button><button class="btn primary" data-menu="ship">⚓ ${t('船隻改造')}</button></div>`;
     if (b.t === 'radar') {
       const lv = b.lv || 1, nx = lv < D.RADAR.max ? D.RADAR.cost(lv + 1) : null;
@@ -541,6 +541,7 @@ function settingsModal() {
       <a class="btn donate" href="${D.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('抖內作者（PayPal）')}</a></div>
     <div class="sgroup"><div class="slabel">💾 ${t('存檔')}</div><p class="muted small">${t('遊戲會自動存在這台裝置。換手機／電腦時，先匯出再到新裝置匯入。')}</p>
       <div class="brow left"><button class="btn primary" data-savedl>⬇ ${t('下載存檔')}</button><button class="btn" data-savecopy>📋 ${t('複製代碼')}</button><button class="btn" data-saveimp>📥 ${t('匯入')}</button></div></div>
+    <div class="sgroup"><div class="slabel">🛟 ${t('卡點')}</div><p class="muted small">${t('船卡在岸邊或卡住動不了時，按這裡把船移到附近空曠的海面。')}</p><button class="btn primary" data-unstuck>🛟 ${t('重置船的位置')}</button></div>
     <div class="sgroup"><div class="slabel">📖 ${t('故事')}</div><div class="brow left"><button class="btn" data-replay>${t('重看開場')}</button><button class="btn" data-journal>${t('隱藏故事 {a}/{b}', { a: S.lore.length, b: D.LORE.length })}</button></div></div>
     <div class="sgroup"><div class="slabel">🔮 ${t('神秘模式')}</div><div class="wrow"><input id="secretCode" class="text-input sm" type="password" autocomplete="off" placeholder="${esc(t('輸入神秘代碼'))}"><button class="btn primary" data-secret>${t('確定')}</button></div></div>
     <div class="sgroup"><div class="slabel">🗑 ${t('重新開始')}</div><button class="btn danger" data-reset>${t('清除進度，重新開始')}</button></div>
@@ -589,6 +590,7 @@ document.addEventListener('click', e => {
   if ('saveimp' in d) { importModal(); return; }
   if ('savepaste' in d) { importCheck(($('#saveCode') || {}).value); return; }
   if ('saveok' in d) { if (UI.pending) gm().importSave(UI.pending); return; }
+  if ('unstuck' in d) { closeModal(); gm().unstuck(); return; }
   if ('replay' in d) { story(D.STORY, D.STORY_TITLE, null); return; }
   if ('journal' in d) { journal(); return; }
   if ('secret' in d) {
@@ -606,10 +608,10 @@ document.addEventListener('click', e => {
   if (!S.created) return;
   if ('editchar' in d) { closeModal(); closeMenu(); creator('char'); return; }
   if ('editdog' in d) { closeModal(); closeMenu(); creator('dog'); return; }
-  if ('flagedit' in d) { UI.flagDraft = null; flagEditor(); return; }
+  if ('flagedit' in d) { UI.flagFrom = d.flagedit || 'profile'; UI.flagDraft = null; flagEditor(); return; }
   if (d.flag) { UI.flagDraft[d.flag] = d.v; flagEditor(); return; }
-  if ('flagsave' in d) { gm().setFlagStyle(UI.flagDraft); UI.flagDraft = null; UI.toast(t('🚩 旗子樣式更新了！'), 'good'); profile(); return; }
-  if ('flagcancel' in d) { UI.flagDraft = null; profile(); return; }
+  if ('flagsave' in d) { gm().setFlagStyle(UI.flagDraft); UI.flagDraft = null; UI.toast(t('🚩 旗子樣式更新了！'), 'good'); if (UI.flagFrom === 'house') closeModal(); else profile(); return; }
+  if ('flagcancel' in d) { UI.flagDraft = null; if (UI.flagFrom === 'house') closeModal(); else profile(); return; }
   if ('land' in d) { gm().land(); return; }
   if ('board' in d) { G.RT.p.act = { kind: 'boat' }; G.R.selTarget = null; UI.sheet(null); return; }
   if ('stop' in d) { G.RT.boat.dest = null; UI.refresh(); return; }

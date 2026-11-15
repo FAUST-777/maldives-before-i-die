@@ -646,5 +646,10 @@ G.I18N.en = {
 "艾路貓與獵人": "Palico & Hunter",
 "謝謝你們": "Thank you both",
 "🔮 神秘的力量……所有島嶼都插上旗子，可以傳送到任何一座島了！": "🔮 A mysterious power... every island now flies your flag — teleport anywhere!",
-"🗿 發現了{n}！（情緒 +10）": "🗿 Discovered the {n}! (mood +10)"
+"🗿 發現了{n}！（情緒 +10）": "🗿 Discovered the {n}! (mood +10)",
+"卡點": "Stuck?",
+"更改旗子": "Change flag",
+"船卡在岸邊或卡住動不了時，按這裡把船移到附近空曠的海面。": "If your boat is stuck on a shore or can't move, tap here to move it to nearby open water.",
+"重置船的位置": "Reset boat position",
+"🛟 船已移到附近的空曠海面": "🛟 Boat moved to nearby open water"
 };
