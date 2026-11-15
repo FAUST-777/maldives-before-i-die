@@ -69,18 +69,10 @@ function marks(cx, x, y, isl, sz) {
   if (isl.boss && !(St().bossT['L' + isl.id] > gm().now())) cx.fillText('👑', x + 2, y - 4);
   if (isl.merchant) cx.fillText('🪙', x + 2, y + sz);
 }
-// 第 9 輪：小地圖縮放（0.5×～4×，記在設定）
-const MZ = [0.5, 1, 2, 4];
-let mzi = (() => { try { const v = (JSON.parse(localStorage.getItem('maldives-settings')) || {}).miniZoom; return MZ.includes(v) ? MZ.indexOf(v) : 1; } catch (e) { return 1; } })();
-function miniZoom(d) {
-  mzi = Math.max(0, Math.min(MZ.length - 1, mzi + d));
-  try { const o = JSON.parse(localStorage.getItem('maldives-settings')) || {}; o.miniZoom = MZ[mzi]; localStorage.setItem('maldives-settings', JSON.stringify(o)); } catch (e) { /* 無痕模式 */ }
-  UI.toast(t('小地圖 {z}×', { z: MZ[mzi] })); minimap();
-}
 function minimap() {
   const cv = $('#mini'), dpr = Math.min(2, window.devicePixelRatio || 1), sz = cv.clientWidth || 110;
   if (cv.width !== sz * dpr) { cv.width = cv.height = sz * dpr; }
-  const cx = cv.getContext('2d'), S = St(), b = S.land != null ? { x: G.RT.p.x, z: G.RT.p.z } : S.boat, sc = sz / 2 / 520 * MZ[mzi];
+  const cx = cv.getContext('2d'), S = St(), b = S.land != null ? { x: G.RT.p.x, z: G.RT.p.z } : S.boat, sc = sz / 2 / 520;
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, sz, sz);
   cx.fillStyle = '#0b2a40'; cx.fillRect(0, 0, sz, sz);
   const P = (x, z) => [sz / 2 + (x - b.x) * sc, sz / 2 + (z - b.z) * sc];
@@ -338,22 +330,51 @@ function renderMenu() {
 function mapModal() {
   const S = St(), flags = Object.keys(S.isl).filter(id => S.isl[id].flag).map(Number), sel = UI.mapSel;
   const nm = isl => isl.starter ? t('新手島') : isl.type === 'maldives' ? t('馬爾地夫') : isl.merchant ? t('神秘商人之島') : t('島 #{n}', { n: isl.id });
-  modal(`<h2>🗺 ${t('地圖')}</h2><p class="muted small">${S.land == null ? t('點地圖上的位置，船就會開過去。') : t('在島上不能開船；可以用旗子傳送。')}${t('虛線是每一圈的邊界。')}${gm().radarLv() ? t('📡 雷達偵測到第 {n} 圈。', { n: gm().radarLv() }) : ''}</p>
-    <canvas id="bigmap"></canvas>
+  modal(`<h2>🗺 ${t('地圖')}</h2><p class="muted small">${S.land == null ? t('點地圖上的位置，船就會開過去。＋／－（滾輪、雙指）縮放，放大後可拖曳。') : t('在島上不能開船；可以用旗子傳送。')}${t('虛線是每一圈的邊界。')}${gm().radarLv() ? t('📡 雷達偵測到第 {n} 圈。', { n: gm().radarLv() }) : ''}</p>
+    <div class="mapwrap"><canvas id="bigmap"></canvas><div class="mapzoom"><button data-mapz="1" title="${t('放大')}">＋</button><button data-mapz="-1" title="${t('縮小')}">－</button><button data-mapz="0" title="${t('回到船的位置')}">⌖</button></div></div>
     <div class="lh">🚩 ${t('插過旗的島（先選，再按傳送）')}</div>
     <div class="flags">${flags.length ? flags.map(id => { const isl = W.islands[id]; return `<button class="btn sm ${sel === id ? 'on' : ''}" data-mapsel="${id}">${nm(isl)}・${t('第{n}圈', { n: isl.ring })}${S.isl[id].b.length ? `・🏠${S.isl[id].b.length}` : ''}</button>`; }).join('') : `<p class="muted small">${t('還沒有插旗。上岸就會自動插旗。')}</p>`}</div>
     <div class="brow">${sel != null ? `<button class="btn good big" data-tp="${sel}">🌀 ${t('傳送到「{n}」', { n: nm(W.islands[sel]) })}</button>` : ''}<button class="btn" data-close>${t('關閉')}</button></div>`);
   drawMap();
 }
+// 第 10 輪：展開地圖可縮放（＋／－、滾輪、雙指）＋拖曳移動
+const MAPZ = UI.mapZ = { z: 1, x: 0, zc: 0 }, MAPZ_MAX = 8;
+function mapZoom(f, ax, az) {   // ax/az：縮放中心（世界座標），沒給就用目前畫面中心
+  const z0 = MAPZ.z, z1 = Math.max(1, Math.min(MAPZ_MAX, z0 * f)); if (z1 === z0) return;
+  if (ax != null) { MAPZ.x = ax - (ax - MAPZ.x) * z0 / z1; MAPZ.zc = az - (az - MAPZ.zc) * z0 / z1; }
+  MAPZ.z = z1; if (z1 === 1) { MAPZ.x = 0; MAPZ.zc = 0; } drawMap();
+}
+function mapFocusBoat() { const S = St(), b = S.land != null ? { x: G.RT.p.x, z: G.RT.p.z } : S.boat; MAPZ.z = Math.max(MAPZ.z, 4); MAPZ.x = b.x; MAPZ.zc = b.z; drawMap(); }
+function bindMap(cv) {
+  if (cv._bound) return; cv._bound = true;
+  const pts = new Map(); let moved = 0, pinch0 = 0;
+  const w2 = (cx, cy) => { const r = cv.getBoundingClientRect(), sc = r.width / ((D.MAL_DIST + 400) * 2) * MAPZ.z; return [MAPZ.x + (cx - r.left - r.width / 2) / sc, MAPZ.zc + (cy - r.top - r.height / 2) / sc, sc]; };
+  cv.addEventListener('wheel', e => { e.preventDefault(); const [x, z] = w2(e.clientX, e.clientY); mapZoom(e.deltaY < 0 ? 1.25 : 0.8, x, z); }, { passive: false });
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  cv.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    if (pts.size === 2) { pts.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0 && Math.abs(d / pinch0 - 1) > 0.04) { const [x, z] = w2((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); mapZoom(d / pinch0, x, z); pinch0 = d; } moved = 99; return; }
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.abs(dx) + Math.abs(dy); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (moved > 6 && MAPZ.z > 1) { const sc = w2(0, 0)[2]; MAPZ.x -= dx / sc; MAPZ.zc -= dy / sc; drawMap(); }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('click', e => {
+    if (moved > 6) { moved = 0; return; }   // 剛剛是拖曳／雙指，不算點擊
+    if (St().land != null) { UI.toast(t('在島上不能開船')); return; }
+    const [x, z] = w2(e.clientX, e.clientY);
+    closeModal(); gm().sailTo(x, z); UI.toast(t('⛵ 出發！'));
+  });
+}
 function drawMap() {
-  const cv = $('#bigmap'); if (!cv) return;
+  const cv = $('#bigmap'); if (!cv) return; bindMap(cv);
   const S = St(), Rm = D.MAL_DIST + 400, w = cv.clientWidth, h = w, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.style.height = h + 'px'; cv.width = w * dpr; cv.height = h * dpr;
   const cx = cv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const sc = w / (Rm * 2), P = (x, z) => [w / 2 + x * sc, h / 2 + z * sc];
+  const sc = w / (Rm * 2) * MAPZ.z, P = (x, z) => [w / 2 + (x - MAPZ.x) * sc, h / 2 + (z - MAPZ.zc) * sc], [ox, oy] = P(0, 0);
   cx.fillStyle = '#0b2a40'; cx.fillRect(0, 0, w, h);
-  D.RINGS.forEach((r, i) => { cx.strokeStyle = i + 1 === S.ring ? '#ff9a5a' : i + 1 < S.ring ? 'rgba(124,240,208,.5)' : 'rgba(255,255,255,.3)'; cx.lineWidth = i + 1 === S.ring ? 2 : 1; cx.setLineDash([5, 4]); cx.beginPath(); cx.arc(w / 2, h / 2, r * sc, 0, 7); cx.stroke(); cx.setLineDash([]);
-    cx.fillStyle = 'rgba(255,255,255,.6)'; cx.font = '10px sans-serif'; cx.fillText(`${i + 1}`, w / 2 + r * sc * 0.71 - 8, h / 2 + r * sc * 0.71 - 2); });
+  D.RINGS.forEach((r, i) => { cx.strokeStyle = i + 1 === S.ring ? '#ff9a5a' : i + 1 < S.ring ? 'rgba(124,240,208,.5)' : 'rgba(255,255,255,.3)'; cx.lineWidth = i + 1 === S.ring ? 2 : 1; cx.setLineDash([5, 4]); cx.beginPath(); cx.arc(ox, oy, r * sc, 0, 7); cx.stroke(); cx.setLineDash([]);
+    cx.fillStyle = 'rgba(255,255,255,.6)'; cx.font = '10px sans-serif'; cx.fillText(`${i + 1}`, ox + r * sc * 0.71 - 8, oy + r * sc * 0.71 - 2); });
   W.seaBoss.forEach(sb => { if (sb.ring > gm().radarLv()) return; const [x, y] = P(sb.x, sb.z); cx.fillStyle = '#ff5a8a'; cx.font = '12px sans-serif'; cx.fillText('☠', x - 6, y + 4); });
   W.landmarks.forEach(l => { if (!(S.found || {})[l.id] && D.ringAt(Math.hypot(l.x, l.z)) > gm().radarLv()) return; const [x, y] = P(l.x, l.z); cx.font = '12px sans-serif'; cx.fillText('🗿', x - 6, y + 4); });
   W.islands.forEach(isl => {
@@ -368,11 +389,7 @@ function drawMap() {
   const b = S.land != null ? { x: G.RT.p.x, z: G.RT.p.z } : S.boat, [bx, bz] = P(b.x, b.z);
   cx.save(); cx.translate(bx, bz); cx.rotate(-S.boat.yaw); cx.fillStyle = '#ffde59'; cx.beginPath(); cx.moveTo(0, -8); cx.lineTo(6, 7); cx.lineTo(-6, 7); cx.closePath(); cx.fill(); cx.restore();
   cx.fillStyle = 'rgba(255,255,255,.8)'; cx.font = '11px sans-serif'; cx.fillText('N ↑', 6, 14);
-  cv.onclick = e => {
-    if (St().land != null) { UI.toast(t('在島上不能開船')); return; }
-    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - w / 2) / sc, z = (e.clientY - r.top - h / 2) / sc;
-    closeModal(); gm().sailTo(x, z); UI.toast(t('⛵ 出發！'));
-  };
+  if (MAPZ.z > 1) { cx.textAlign = 'right'; cx.fillText(`${Math.round(MAPZ.z * 10) / 10}×`, w - 6, 14); cx.textAlign = 'left'; }
 }
 
 // ---------------- 個人檔案：等級、改外觀、旗子、抖內 ----------------
@@ -575,7 +592,7 @@ document.addEventListener('click', e => {
   const d = b.dataset, S = St();
   if (b.id === 'pname') { if (S.created) profile(); return; }
   if (b.id === 'btnSet') { settingsModal(); return; }
-  if (b.dataset.mz) { miniZoom(+b.dataset.mz); return; }
+  if (d.mapz != null) { if (+d.mapz === 0) mapFocusBoat(); else mapZoom(+d.mapz > 0 ? 1.5 : 1 / 1.5); return; }
   if (b.id === 'btnMap' || b.id === 'miniBtn') { UI.mapSel = null; mapModal(); return; }
   if ('close' in d) { closeModal(); return; }
   if ('set' in d) { settingsModal(); return; }
