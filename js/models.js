@@ -48,42 +48,105 @@ M.bar = function (w = 1.6, col = '#ff4d4d') {
 };
 
 // ---------------- 船（7 個部位 × 5 款外觀，參考天空裂洞物語的飛空艇紙娃娃）----------------
-let hullShape = null;
-function boatShape() {
-  if (hullShape) return hullShape;
-  const s = new T.Shape();
-  s.moveTo(-1.6, -4); s.lineTo(1.6, -4); s.lineTo(1.75, 1.2); s.quadraticCurveTo(1.45, 3.6, 0, 4.9); s.quadraticCurveTo(-1.45, 3.6, -1.75, 1.2); s.lineTo(-1.6, -4);
-  return (hullShape = s);
+// 歐式帆船的船殼（不裝帆）：船舷弧線（船頭、船尾翹起）、木板條紋、前甲板＋船尾樓
+//   船頭在 -z、船尾在 +z；船殼用剖面一段一段接起來，木板條紋用頂點顏色
+const HULL = { bow: -5.4, stern: 4.6, deck: 0.86, fc: [-5.4, -3.6, 1.3], qd: [3.0, 4.6, 1.55] };
+HULL.w = z => {                                   // 半寬
+  if (z < -1) { const u = Math.min(1, (-1 - z) / 4.4); return 1.9 * Math.pow(Math.max(0, 1 - Math.pow(u, 2.2)), 0.55) + 0.04; }
+  if (z > 1.5) { const u = (z - 1.5) / 3.1; return 1.9 - 0.42 * u * u; }
+  return 1.9;
+};
+HULL.top = z => 1.21 + (z < -1 ? 0.55 * Math.pow((-1 - z) / 4.4, 2) : z > 1 ? 0.9 * Math.pow((z - 1) / 3.6, 1.5) : 0);
+HULL.bot = z => -0.95 + (z < -1 ? 1.25 * Math.pow((-1 - z) / 4.4, 2.5) : z > 1 ? 0.35 * Math.pow((z - 1) / 3.6, 2) : 0);
+const hullGeoC = new Map();
+function hullGeo(H, lvHull) {
+  const key = H.hull + H.trim + H.accent + lvHull;
+  if (hullGeoC.has(key)) return hullGeoC.get(key);
+  const NZ = 28, NA = 12, pos = [], col = [], c = new T.Color();
+  const base = new T.Color(H.hull), dark = base.clone().multiplyScalar(0.78), trim = new T.Color(H.trim), keel = base.clone().multiplyScalar(0.55);
+  const wale = new T.Color(lvHull >= 3 ? H.accent : H.trim), gold = new T.Color('#f2c14e');
+  // 第 a 條木板（0 = 船舷頂，往下到龍骨）的顏色
+  const bandC = a => a === 0 ? trim : a === 3 ? (lvHull >= 5 ? gold : wale) : a >= 9 ? keel : a % 2 ? dark : base;
+  // 剖面點：φ 從 0（船舷頂）到 π/2（龍骨）
+  const P = (z, a, side) => {
+    const ph = a / NA * Math.PI / 2, w = HULL.w(z), tp = HULL.top(z), bt = HULL.bot(z);
+    const x = w * Math.pow(Math.cos(ph), 0.45) * (1 - 0.06 * Math.pow(1 - a / NA, 3)); // 上緣微微內收
+    return [side * x, tp - (tp - bt) * Math.sin(ph), z];
+  };
+  const zs = []; for (let i = 0; i <= NZ; i++) { const u = i / NZ; zs.push(HULL.bow + (HULL.stern - HULL.bow) * (u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u)) ); }
+  const tri = (a, b, d, cc) => { pos.push(...a, ...b, ...d); for (let k = 0; k < 3; k++) col.push(cc.r, cc.g, cc.b); };
+  for (const side of [-1, 1]) for (let i = 0; i < NZ; i++) for (let a = 0; a < NA; a++) {
+    const p1 = P(zs[i], a, side), p2 = P(zs[i + 1], a, side), p3 = P(zs[i + 1], a + 1, side), p4 = P(zs[i], a + 1, side), cc = bandC(a);
+    if (side > 0) { tri(p1, p2, p3, cc); tri(p1, p3, p4, cc); } else { tri(p1, p3, p2, cc); tri(p1, p4, p3, cc); }
+  }
+  // 船尾板（平的）
+  const zt = HULL.stern, ctr = [0, (HULL.top(zt) + HULL.bot(zt)) / 2, zt];
+  for (const side of [-1, 1]) for (let a = 0; a < NA; a++) tri(ctr, side > 0 ? P(zt, a, side) : P(zt, a + 1, side), side > 0 ? P(zt, a + 1, side) : P(zt, a, side), a === 0 ? trim : dark);
+  const ge = new T.BufferGeometry();
+  ge.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); ge.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  ge.computeVertexNormals();
+  hullGeoC.set(key, ge); return ge;
 }
+// 甲板：照船殼寬度畫一塊，z0~z1、高度 y
+function deckGeo(z0, z1, y, k = 0.93) {
+  return cache(`deck${z0},${z1},${y}`, () => {
+    const s = new T.Shape(), N = 14, pts = [];
+    for (let i = 0; i <= N; i++) { const z = z0 + (z1 - z0) * i / N; pts.push([HULL.w(z) * k * Math.pow(Math.cos(0), 1), z]); }
+    s.moveTo(pts[0][0], -pts[0][1]); pts.forEach(p => s.lineTo(p[0], -p[1])); pts.slice().reverse().forEach(p => s.lineTo(-p[0], -p[1])); s.closePath();
+    const ge = new T.ShapeGeometry(s); ge.rotateX(-Math.PI / 2); ge.translate(0, y, 0); return ge;
+  });
+}
+const shade3 = (c, f) => new T.Color(c).multiplyScalar(f).getStyle();
 const glow = c => basic(c);
+M.HULL = HULL;
 M.boat = function (ship) {
   const g = new T.Group(), L = ship.lv, K = ship.look, ST = D.SHIP_STYLES, sty = k => ST[K[k] || 0] || ST[0];
-  const H = sty('hull');
-  // 船體
-  const hull = new T.Mesh(cache('hull', () => { const ge = new T.ExtrudeGeometry(boatShape(), { depth: 1.5, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 1 }); ge.rotateX(-Math.PI / 2); return ge; }), mat(H.hull));
-  hull.position.y = -0.85; g.add(hull);
-  const deck = new T.Mesh(cache('deck', () => { const ge = new T.ShapeGeometry(boatShape()); ge.rotateX(-Math.PI / 2); ge.scale(0.92, 1, 0.92); return ge; }), mat(H.deck));
-  deck.position.y = 0.86; g.add(deck);
-  for (const s of [-1, 1]) {
-    box(g, 0.1, 0.28, 6.4, H.trim, s * 1.74, 0.92, -0.4);                        // 船舷欄杆
-    box(g, 0.06, 0.16, 7.2, L.hull >= 3 ? H.accent : H.trim, s * 1.84, 0.25, -0.2); // 腰線
-    if (L.hull >= 5) box(g, 0.06, 0.1, 7.2, '#f2c14e', s * 1.85, 0.5, -0.2);
-  }
-  const hs = K.hull || 0;
-  if (hs === 1) for (const s of [-1, 1]) for (let k = 0; k < 7; k++) box(g, 0.08, 0.12, 0.12, H.accent, s * 1.86, 0.62, -3.4 + k);
-  if (hs === 2) for (const s of [-1, 1]) add(g, bgeo(0.05, 0.12, 6.8), glow(H.glow), s * 1.86, 0.05, -0.2);
-  if (hs === 3) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) add(g, cgeo(0.16, 0.16, 0.05, 8), glow(H.glow), s * 1.85, 0.45, -2 + k * 1.6).rotation.z = Math.PI / 2;
-  if (hs === 4) { const R = G.rng(3); for (let k = 0; k < 14; k++) add(g, bgeo(0.08, 0.08, 0.08), glow(k % 3 ? '#ffffff' : H.accent), (R() < 0.5 ? -1 : 1) * 1.86, -0.4 + R() * 1.1, -3.6 + R() * 7); }
+  const H = sty('hull'), W = HULL.w;
+  // 船殼（頂點顏色＝木板條紋）
+  const hm = matC.get('hullVC') || (matC.set('hullVC', new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide })), matC.get('hullVC'));
+  g.add(new T.Mesh(hullGeo(H, L.hull), hm));
+  // 主甲板＋甲板木板線
+  add(g, deckGeo(HULL.bow + 0.25, HULL.stern - 0.05, HULL.deck), H.deck);
+  const plank = new T.Color(H.deck).multiplyScalar(0.8).getStyle();
+  for (let x = -1.5; x <= 1.51; x += 0.5) box(g, 0.04, 0.02, 4.6, plank, x, HULL.deck + 0.01, -0.9);
+  // 前甲板（船頭）
+  const [f0, f1, fy] = HULL.fc;
+  add(g, deckGeo(f0 + 0.6, f1, fy, 0.9), H.deck);
+  box(g, W(f1) * 1.85, fy - HULL.deck, 0.12, H.trim, 0, (fy + HULL.deck) / 2, f1);
+  for (let k = -3; k <= 3; k++) box(g, 0.07, 0.3, 0.07, H.trim, k * W(f1) * 0.27, fy + 0.15, f1 + 0.02);
+  box(g, W(f1) * 1.75, 0.07, 0.1, H.trim, 0, fy + 0.32, f1 + 0.02);
+  // 船尾樓（艙房後面高起來的甲板，有欄杆、船尾窗）
+  const [q0, q1, qy] = HULL.qd;
+  add(g, deckGeo(q0, q1 - 0.05, qy, 0.9), H.deck);
+  box(g, W(q0) * 1.82, qy - HULL.deck, 0.12, shade3(H.hull, 0.85), 0, (qy + HULL.deck) / 2, q0);
+  for (let k = -4; k <= 4; k++) box(g, 0.07, 0.36, 0.07, H.trim, k * W(q0) * 0.2, qy + 0.18, q0 + 0.02);
+  box(g, W(q0) * 1.8, 0.07, 0.1, H.trim, 0, qy + 0.38, q0 + 0.02);
+  for (const x of [-0.75, 0, 0.75]) add(g, bgeo(0.38, 0.32, 0.05), glow(H.glow), x, 1.12, HULL.stern + 0.03);   // 船尾窗
+  box(g, 2.6, 0.08, 0.1, H.trim, 0, 0.9, HULL.stern + 0.04);
+  box(g, 0.16, 1.3, 0.5, shade3(H.hull, 0.6), 0, -0.25, HULL.stern + 0.2);                                       // 舵
+  // 船身兩側：砲門／舷窗（照款式）
+  const hs = K.hull || 0, ports = [-2.4, -1.2, 0, 1.2];
+  for (const s of [-1, 1]) ports.forEach(z => {
+    const x = s * (W(z) * 0.985 + 0.02), m = hs === 2 || hs === 4 ? glow(H.glow) : '#1a1210';
+    const p = add(g, bgeo(0.06, 0.26, 0.32), m, x, 0.5, z);
+    if (hs === 1) box(g, 0.05, 0.08, 0.42, H.accent, x * 1.004, 0.68, z);
+    if (hs === 3) add(g, cgeo(0.12, 0.12, 0.05, 8), glow(H.glow), x * 1.01, 0.5, z).rotation.z = Math.PI / 2;
+    if (hs === 4) p.scale.set(1, 0.6, 0.6);
+  });
+  if (hs === 4) { const R = G.rng(3); for (let k = 0; k < 14; k++) { const z = -3.6 + R() * 7; add(g, bgeo(0.08, 0.08, 0.08), glow(k % 3 ? '#ffffff' : H.accent), (R() < 0.5 ? -1 : 1) * (W(z) + 0.03), 0.1 + R() * 0.8, z); } }
+  // 船首斜桅
+  const tipY = HULL.top(HULL.bow);
+  const bsp = cyl(g, 0.05, 0.1, 2.0, H.trim, 0, tipY - 0.15 + 0.38, HULL.bow + 0.3 - 0.92, 6); bsp.rotation.x = -(Math.PI / 2 - 0.4);
   // 船首
-  const B = sty('bow'), bs = K.bow || 0, bow = new T.Group(); bow.position.set(0, 0.6, -4.7); g.add(bow);
-  if (bs === 0) { const sp = cyl(bow, 0.08, 0.12, 2.4, B.trim, 0, 0.5, -0.9, 6); sp.rotation.x = Math.PI / 2 - 0.35; box(bow, 0.5, 0.5, 0.3, B.hull, 0, 0, 0.1); }
+  const B = sty('bow'), bs = K.bow || 0, bow = new T.Group(); bow.position.set(0, HULL.top(HULL.bow) - 0.55, HULL.bow + 0.35); g.add(bow);
+  if (bs === 0) { const sc = add(bow, cgeo(0.22, 0.22, 0.3, 8), B.trim, 0, 0.35, -0.1); sc.rotation.z = Math.PI / 2; box(bow, 0.3, 0.5, 0.4, B.hull, 0, 0, 0.1); }   // 船頭渦卷
   if (bs === 1) { const c = add(bow, cgeo(0, 0.45, 1.6, 8), B.metal, 0, 0, -0.6); c.rotation.x = -Math.PI / 2; add(bow, cgeo(0.5, 0.5, 0.15, 8), B.accent, 0, 0, 0.1).rotation.x = Math.PI / 2; }
   if (bs === 2) { const w = add(bow, cgeo(0, 0.6, 1.4, 3), B.hull, 0, 0.1, -0.5); w.rotation.x = -Math.PI / 2; add(bow, bgeo(0.06, 0.06, 1.3), glow(B.glow), 0, 0.42, -0.5); }
   if (bs === 3) { box(bow, 0.7, 0.7, 0.6, '#ece6d8', 0, 0.4, -0.2); for (const s of [-1, 1]) box(bow, 0.18, 0.18, 0.05, '#111', s * 0.16, 0.48, -0.51); box(bow, 0.4, 0.15, 0.05, '#111', 0, 0.18, -0.51); add(bow, sgeo(0.08), glow(B.glow), 0.16, 0.48, -0.53); }
   if (bs === 4) { const c = add(bow, cache('octa', () => new T.OctahedronGeometry(0.5, 0)), glow(B.glow), 0, 0.5, -0.4); c.scale.set(0.8, 1.2, 0.8); add(bow, sgeo(0.12), glow('#ffffff'), 0, 1.3, -0.4); }
-  if (L.bow >= 3) for (const s of [-1, 1]) box(g, 0.12, 0.5, 1.2, B.metal, s * 1.0, 0.1, -3.9).rotation.y = s * 0.45;
+  if (L.bow >= 3) for (const s of [-1, 1]) box(g, 0.06, 0.3, 1.1, B.metal, s * (W(-4.2) + 0.03), 0.45, -4.2).rotation.y = s * 0.5;
   // 引擎（船尾）
-  const E = sty('engine'), es = K.engine || 0, eng = new T.Group(); eng.position.set(0, 0.86, 4.1); g.add(eng);
+  const E = sty('engine'), es = K.engine || 0, eng = new T.Group(); eng.position.set(0, HULL.qd[2], 3.85); g.add(eng);
   const twin = L.engine >= 4;
   (twin ? [-0.65, 0.65] : [0]).forEach(x => {
     if (es === 0) { box(eng, 0.7, 0.8, 0.7, E.metal, x, 0.4, 0.2); box(eng, 0.16, 1.2, 0.16, '#333', x, -0.4, 0.5); }
@@ -104,14 +167,14 @@ M.boat = function (ship) {
   const mounts = {};
   const W1 = sty('cannon');
   if (L.cannon > 0) {
-    const t = new T.Group(); t.position.set(0, 0.9, -3.0); g.add(t); mounts.cannon = t;
+    const t = new T.Group(); t.position.set(0, HULL.fc[2] + 0.04, -4.15); g.add(t); mounts.cannon = t;
     cyl(t, 0.4, 0.5, 0.3, W1.metal, 0, 0.15, 0);
     (L.cannon >= 3 ? [-0.18, 0.18] : [0]).forEach(x => { const br = cyl(t, 0.13, 0.17, 1.6, (K.cannon || 0) === 2 ? W1.cabin : '#1d2127', x, 0.45, -0.6); br.rotation.x = Math.PI / 2; });
     box(t, 0.5, 0.12, 0.3, W1.accent, 0, 0.32, 0.25);
   }
   const W2 = sty('harpoon');
   if (L.harpoon > 0) {
-    const t = new T.Group(); t.position.set(1.25, 0.95, -1.0); g.add(t); mounts.harpoon = t;
+    const t = new T.Group(); t.position.set(1.2, 0.95, -1.4); g.add(t); mounts.harpoon = t;
     box(t, 0.3, 0.3, 0.9, W2.hull, 0, 0.2, 0); box(t, 0.36, 0.08, 0.3, W2.accent, 0, 0.38, 0.2);
     box(t, 0.05, 0.05, 1.4, '#c8ccd2', 0, 0.38, -0.5); add(t, cgeo(0, 0.08, 0.25, 4), W2.metal, 0, 0.38, -1.3).rotation.x = -Math.PI / 2;
   }
