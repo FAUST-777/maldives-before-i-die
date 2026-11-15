@@ -492,17 +492,21 @@ function storyEnd() { const s = UI.story; UI.story = null; closeModal(); if (s &
 UI.ending = function () {
   const S = St();
   story(D.ENDING, D.ENDING_TITLE, () => { UI.toast(t('🎉 自由模式：繼續探索、建設吧！'), 'good'); UI.quest(true); });
-  if (S.lore.length >= D.LORE.length) UI.story.extra = D.ENDING_ALL;
+  if (D.LORE.every((L, k) => L.series || S.lore.includes(k))) UI.story.extra = D.ENDING_ALL;   // 珊瑚方舟系列全收
   storyPage();
   gm().give({ metal: 200, wood: 200, can: 10 }); gm().addMood(100);
 };
+const loreTxt = s => t(s, { name: St().name, dog: (St().dog || {}).name || '' });
 UI.lore = function (k, first) {
   const L = D.LORE[k];
-  modal(`<div class="story"><h2>📜 ${t(L.t)}</h2><p class="line">${esc(t(L.b))}</p><p class="muted small">${t('隱藏故事 {a}/{b}', { a: St().lore.length, b: D.LORE.length })}${first ? t('（第一次調查：情緒 +20、還有獎勵）') : ''}</p><div class="brow"><button class="btn primary" data-close>${t('收好')}</button></div></div>`);
+  modal(`<div class="story"><h2>📜 ${loreTxt(L.t)}</h2><p class="line">${esc(loreTxt(L.b))}</p><p class="muted small">${L.series ? '〔' + t(D.LORE_SERIES[L.series]) + '〕' : ''}${t('隱藏故事 {a}/{b}', { a: St().lore.length, b: D.LORE.length })}${first ? (L.hp ? t('（第一次發現：最大生命 +{n}、情緒 +20、還有獎勵）', { n: L.hp }) : t('（第一次調查：情緒 +20、還有獎勵）')) : ''}</p><div class="brow"><button class="btn primary" data-close>${t('收好')}</button></div></div>`);
 };
 function journal() {
-  const S = St();
-  modal(`<h2>📖 ${t('隱藏故事 {a}/{b}', { a: S.lore.length, b: D.LORE.length })}</h2>${D.LORE.map((L, k) => S.lore.includes(k) ? `<details class="lore"><summary>${t(L.t)}</summary><p>${esc(t(L.b)).replace(/\n/g, '<br>')}</p></details>` : `<div class="lore lock">${t('？？？（第 {n} 圈的某座廢墟）', { n: Math.floor(k / 2) + 1 })}</div>`).join('')}
+  const S = St(), groups = {};
+  D.LORE.forEach((L, k) => (groups[L.series || 'main'] = groups[L.series || 'main'] || []).push(k));
+  const body = Object.entries(groups).map(([sr, ks]) => `<div class="lh">📚 ${t(D.LORE_SERIES[sr])}（${ks.filter(k => S.lore.includes(k)).length}/${ks.length}）</div>` + ks.map(k => { const L = D.LORE[k];
+    return S.lore.includes(k) ? `<details class="lore"><summary>${loreTxt(L.t)}</summary><p>${esc(loreTxt(L.b)).replace(/\n/g, '<br>')}</p></details>` : `<div class="lore lock">${L.series ? t('？？？（某座島上的建築物裡）') : t('？？？（第 {n} 圈的某座廢墟）', { n: Math.floor(k / 2) + 1 })}</div>`; }).join('')).join('');
+  modal(`<h2>📖 ${t('隱藏故事 {a}/{b}', { a: S.lore.length, b: D.LORE.length })}</h2>${body}
     <div class="brow"><button class="btn" data-set>◀ ${t('設定')}</button><button class="btn primary" data-close>${t('關閉')}</button></div>`);
 }
 

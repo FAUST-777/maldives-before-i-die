@@ -207,7 +207,7 @@ M.boat = function (ship) {
     add(cab, cache('ring2', () => new T.TorusGeometry(1.3, 0.06, 4, 24)), glow(C.accent), 0, 0.26, 0).rotation.x = Math.PI / 2;
     add(cab, cache('dome2', () => new T.SphereGeometry(1.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)), C.cabin, 0, 0.25, 0);
     add(cab, cache('dome3', () => new T.SphereGeometry(1.24, 12, 6, Math.PI * 1.15, Math.PI * 0.7, 0.35, 0.75)), basic(C.glow, { transparent: true, opacity: 0.55, side: T.DoubleSide }), 0, 0.25, 0);
-    const oc = cache('octa', () => new T.OctahedronGeometry(0.25, 0));
+    const oc = cache('octa25', () => new T.OctahedronGeometry(0.25, 0));
     const sp = add(cab, oc, glow(C.accent), 0, 1.65, 0); sp.scale.set(0.8, 1.8, 0.8);
     for (let k = 0; k < 4; k++) { const t = k / 4 * Math.PI * 2 + 0.4; const c2 = add(cab, oc, glow(C.glow), Math.cos(t) * 0.95, 0.75, Math.sin(t) * 0.95); c2.scale.set(0.45, 1.1, 0.45); }
     const orb = add(cab, cache('ring3', () => new T.TorusGeometry(1.55, 0.03, 4, 32)), glow(C.glow), 0, 0.95, 0); orb.rotation.set(1.25, 0, 0.35);
@@ -574,6 +574,35 @@ M.ruin = function (kind) {
     box(g, 4.4, 3, 0.6, '#9aa0a6', 0, 1.8, -4.8);
     box(g, 1.6, 2.2, 0.2, '#2c3e50', 0, 1.4, -5.15);
     for (let i = 0; i < 6; i++) add(g, sgeo(0.4), ['#ff7a8a', '#ffb070', '#40e0d0'][i % 3], (i % 2 ? 1.6 : -1.6), 1.1, -3 + i);
+  } else if (kind === 'skyshrine') { // 第 12 輪：天空裂洞・浮空石塔碎片
+    for (let i = 0; i < 4; i++) { const b = box(g, 3.2 - i * 0.5, 1.8, 3.2 - i * 0.5, i % 2 ? '#b9b2d8' : '#d8d2ec', 0, 0.9 + i * 1.8, 0); b.rotation.y = i * 0.3; }
+    box(g, 1.0, 1.6, 0.1, '#3a2f6a', 0, 0.8, -1.62);
+    add(g, bgeo(0.12, 4.2, 0.06), basic('#c99bff'), 0.7, 3.6, -1.32).rotation.z = 0.15;
+    const cr = add(g, cache('octa25', () => new T.OctahedronGeometry(0.25, 0)), basic('#7fe8ff'), 0, 8.4, 0); cr.scale.set(2.4, 4, 2.4);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; const r = box(g, 0.6, 0.6, 0.6, '#cfc8e8', Math.cos(a) * 2.6, 5 + (i % 2) * 1.4, Math.sin(a) * 2.6); r.rotation.set(a, a, 0); }
+  } else if (kind === 'petshop') { // 喵汪星人吸貓擼狗店
+    box(g, 5, 3.2, 4, '#f3e3c3', 0, 1.6, 0); box(g, 5.4, 0.3, 4.4, '#8a5a3a', 0, 3.35, 0);
+    for (let i = 0; i < 6; i++) { const a = box(g, 0.84, 0.12, 1.1, i % 2 ? '#ffffff' : '#ff7a8a', -2.1 + i * 0.84, 2.7, -2.45); a.rotation.x = 0.45; }
+    box(g, 1.1, 2, 0.1, '#6b4a2a', -1.2, 1.0, -2.02); box(g, 1.8, 1.1, 0.08, '#9fd8f0', 1.1, 1.4, -2.02);
+    box(g, 3.2, 0.9, 0.15, '#ffd36b', 0, 4.0, -1.9);
+    for (const x of [-1.3, 1.3]) add(g, cgeo(0, 0.35, 0.6, 3), '#ffd36b', x, 4.7, -1.9);
+    add(g, sgeo(0.28), '#ff9a3a', 0, 4.0, -2.05); for (const [x, y] of [[-0.3, 4.3], [0, 4.4], [0.3, 4.3]]) add(g, sgeo(0.1), '#ff9a3a', x, y, -2.05);
+    box(g, 0.5, 0.35, 0.8, '#f2a64a', 2.7, 0.2, -1.2); add(g, sgeo(0.22), '#f2a64a', 2.7, 0.55, -1.55);
+  } else if (kind === 'crypt') { // 殭屍王逆襲・陵墓
+    box(g, 5, 0.5, 4.6, '#6e6a62', 0, 0.25, 0); box(g, 4.2, 3, 3.6, '#8d877c', 0, 2, 0);
+    const pd = add(g, cgeo(0, 2.6, 1.4, 3), '#77726a', 0, 4.2, 0); pd.rotation.y = Math.PI / 2; pd.scale.set(1, 1, 1.4);
+    for (const x of [-1.7, -0.6, 0.6, 1.7]) cyl(g, 0.22, 0.25, 3, '#a8a39a', x, 2, -1.95, 8);
+    box(g, 1.3, 2.2, 0.12, '#2a2430', 0, 1.6, -1.82); add(g, sgeo(0.32, 1), '#ece6d8', 0, 3.25, -1.9);
+    for (const x of [-0.12, 0.12]) add(g, sgeo(0.07), basic('#9dff9d'), x, 3.3, -2.18);
+    for (const [x, z] of [[-3.2, -1.5], [3.1, -0.6], [-2.8, 2.3], [2.9, 2.4]]) { const t = box(g, 0.8, 1.1, 0.25, '#9a958a', x, 0.55, z); t.rotation.z = (x > 0 ? -1 : 1) * 0.15; }
+    for (const x of [-2.2, 2.2]) { box(g, 0.2, 1.2, 0.2, '#3a3a3a', x, 0.6, -2.6); add(g, sgeo(0.2), basic('#9dff9d'), x, 1.35, -2.6); }
+  } else if (kind === 'oldhome') { // 主角的故事・淹水的舊公寓
+    const t = new T.Group(); t.rotation.z = -0.08; g.add(t);
+    box(t, 4.4, 9, 4, '#c9c2b4', 0, 4.5, 0);
+    for (let f = 0; f < 4; f++) for (const x of [-1.2, 1.2]) { box(t, 1.2, 1.1, 0.06, f === 2 && x > 0 ? '#ffd27a' : '#5a7a92', x, 1.6 + f * 2.1, -2.02); box(t, 1.4, 0.12, 0.4, '#9a938a', x, 1.0 + f * 2.1, -2.15); }
+    box(t, 0.7, 0.5, 0.45, '#e8e8e8', 2.0, 3.1, -2.3); box(t, 0.7, 0.5, 0.45, '#e8e8e8', -2.0, 7.3, -2.3);
+    cyl(t, 0.7, 0.7, 1.2, '#4a7ac0', 1.1, 9.6, 0.8, 10); box(t, 0.08, 1.4, 0.08, '#777', -1.5, 9.7, -1.2);
+    box(t, 1.0, 1.8, 0.08, '#6b4a2a', 0, 0.9, -2.03);
   }
   return g;
 };

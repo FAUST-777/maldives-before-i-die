@@ -62,6 +62,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 function stats() {
   const o = { atk: 4 + (S.lv - 1) * D.LV.atk, def: 0, hp: 100 + (S.lv - 1) * D.LV.hp, spd: 0, moodRes: 0, pet: 0, dr: 0, bossDmg: 0 };
   D.SLOTS.forEach(sl => { const e = D.EQUIP[S.gear[sl]]; if (!e || sl === 'head') return; ['atk', 'def', 'hp', 'spd', 'moodRes', 'pet', 'dr', 'bossDmg'].forEach(k => { o[k] += e[k] || 0; }); });
+  o.hp += (S.lore || []).reduce((s, k) => s + ((D.LORE[k] && D.LORE[k].hp) || 0), 0);   // 第 12 輪：其他遊戲隱藏故事，每篇 +5
   o.maxHp = o.hp;
   o.dodge = D.SKILLS.dodge.val[S.skills.dodge || 0];
   o.mood = S.mood >= D.MOOD_HI ? 'hi' : S.mood < D.MOOD_LO ? 'lo' : 'mid';
