@@ -310,6 +310,7 @@ G.I18N.en = {
 "淹水的公寓・給未來的自己": "Flooded Apartment: To My Future Self",
 "十七歲的我寫給未來的我：\n「如果有一天世界末日了，不要再加班了。\n帶著你的狗，去一趟馬爾地夫。」\n——現在，{dog} 正在船上等你。": "From me at seventeen to the future me:\n\"If the world ever ends, stop working overtime.\nTake your dog and go to the Maldives.\"\n— Right now, {dog} is waiting for you on the boat.",
 "天空裂洞物語": "Tales of the Sky Rift",
+"星際貨運": "Star Freight",
 "喵汪星人吸貓擼狗店": "Meow-Woof Cat & Dog Café",
 "殭屍王逆襲": "Zombie King's Counterattack",
 "主角的故事": "Your Story",

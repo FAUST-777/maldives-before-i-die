@@ -398,7 +398,7 @@ function drawMap() {
 }
 
 // 作者其他遊戲（個人檔案的支持作者區＋設定）
-const otherGames = () => `<div class="ogames"><div class="oglabel">🎮 ${t('作者其他遊戲')}</div><div class="oglist"><a class="oglink" href="https://sky-rift-idle.vercel.app" target="_blank" rel="noopener noreferrer">☁️ ${t('天空裂洞物語')}</a><a class="oglink" href="https://meowoof-shop-claude.vercel.app" target="_blank" rel="noopener noreferrer">🐱 ${t('喵汪星人吸貓擼狗店')}</a><a class="oglink" href="https://zombie-king.vercel.app" target="_blank" rel="noopener noreferrer">🧟 ${t('殭屍之王')}</a></div></div>`;
+const otherGames = () => `<div class="ogames"><div class="oglabel">🎮 ${t('作者其他遊戲')}</div><div class="oglist"><a class="oglink" href="https://sky-rift-idle.vercel.app" target="_blank" rel="noopener noreferrer">☁️ ${t('天空裂洞物語')}</a><a class="oglink" href="https://meowoof-shop-claude.vercel.app" target="_blank" rel="noopener noreferrer">🐱 ${t('喵汪星人吸貓擼狗店')}</a><a class="oglink" href="https://zombie-king.vercel.app" target="_blank" rel="noopener noreferrer">🧟 ${t('殭屍之王')}</a><a class="oglink" href="https://star-freight-game.vercel.app" target="_blank" rel="noopener noreferrer">🚀 ${t('星際貨運')}</a></div></div>`;
 // ---------------- 個人檔案：等級、改外觀、旗子、抖內 ----------------
 function profile() {
   const S = St(), st = gm().stats(), need = D.LV.need(S.lv);
