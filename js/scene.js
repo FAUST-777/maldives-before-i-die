@@ -288,15 +288,50 @@ R.rainbow = function (a) {
   rainbowG.children.forEach(m => { m.material.opacity = 0.45 * a; });
 };
 // 投射物：從 a 飛到 b，到了呼叫 hit
-R.shot = function (a, b, kind, hit) {
-  const col = { cannon: '#222', harpoon: '#c8ccd2', missile: '#f2f2f2' }[kind] || '#fff';
-  const m = kind === 'missile' ? M.box(null, 0.3, 0.3, 1.2, col) : kind === 'harpoon' ? M.box(null, 0.08, 0.08, 1.6, col) : M.add(null, new T.IcosahedronGeometry(0.3, 0), col);
+// 第 18 輪：飛彈改用「星際貨運」的飛彈造型（蜂群／生化／鑽地／炸雞），彈道先垂直升空、再斜斜俯衝打目標，尾巴有煙
+const MIS_TEX = {}, MIS_TRAIL = { s_bio: '#7cff4f', s_drill: '#ff9a3c', s_chick: '#ffd23f', s_swarm: '#dfe6ee' };
+function misTex(id) {
+  if (MIS_TEX[id]) return MIS_TEX[id];
+  const cv = document.createElement('canvas'); cv.width = 48; cv.height = 24; const c = cv.getContext('2d'); c.translate(24, 12); c.scale(2.6, 2.6);
+  const F = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  if (id === 's_bio') { F('#05080a', -6, -2.5, 13, 5); F('#d6ffb8', -5, -1.5, 9, 3); F('#ff3b3b', -2, -1.5, 2, 3); F('#7cff4f', 4, -1.5, 3, 3); F('#3c8a2a', -6, -3.5, 3, 2); F('#3c8a2a', -6, 1.5, 3, 2); }
+  else if (id === 's_drill') { F('#05080a', -7, -3, 13, 6); F('#8f9aa6', -6, -2, 8, 4); F('#ff9a3c', -6, -2, 2, 4); c.fillStyle = '#c9d2db'; c.beginPath(); c.moveTo(2, -3); c.lineTo(9, 0); c.lineTo(2, 3); c.fill(); F('#3b3f48', 4, -1, 1, 2); F('#55606c', -7, -4, 3, 2); F('#55606c', -7, 2, 3, 2); }
+  else if (id === 's_chick') { F('#f4f0e6', -7, -1, 5, 2); F('#f4f0e6', -8, -2, 2, 1.5); F('#f4f0e6', -8, 0.5, 2, 1.5); c.fillStyle = '#05080a'; c.beginPath(); c.ellipse(1, 0, 5.5, 3.6, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#c8792a'; c.beginPath(); c.ellipse(1, 0, 4.6, 2.8, 0, 0, Math.PI * 2); c.fill(); F('#f0b25a', -1, -2, 4, 1); }
+  else { F('#05080a', -5, -2, 11, 4); F('#dfe6ee', -4, -1.2, 8, 2.4); F('#ff3b3b', 3, -1.2, 3, 2.4); F('#8f9aa6', -5, -3, 3, 1.5); F('#8f9aa6', -5, 1.5, 3, 1.5); }
+  const tx = new T.CanvasTexture(cv); tx.magFilter = T.NearestFilter; tx.minFilter = T.NearestFilter; tx.generateMipmaps = false; tx.colorSpace = T.SRGBColorSpace;
+  return (MIS_TEX[id] = tx);
+}
+const pA = new T.Vector3(), pB = new T.Vector3();
+function missileShot(a, b, mis, hit) {
+  const id = mis || 's_swarm', spr = new T.Sprite(new T.SpriteMaterial({ map: misTex(id), transparent: true, depthWrite: false }));
+  spr.scale.set(2.0, 1.0, 1); spr.position.copy(a); R.scene.add(spr);
+  const dist = a.distanceTo(b), H = 6 + dist * 0.18, apex = new T.Vector3(a.x + (b.x - a.x) * 0.06, a.y + H, a.z + (b.z - a.z) * 0.06);
+  const dur = 0.5 + dist / 34, at = q => {   // 前 30% 垂直升空，之後斜斜俯衝
+    if (q < 0.3) { const u = q / 0.3, e = 1 - (1 - u) * (1 - u); return new T.Vector3(a.x + (apex.x - a.x) * e, a.y + (apex.y - a.y) * e, a.z + (apex.z - a.z) * e); }
+    const v = (q - 0.3) / 0.7, e = v * v * 0.6 + v * 0.4; return new T.Vector3(apex.x + (b.x - apex.x) * e, apex.y + (b.y - apex.y) * e, apex.z + (b.z - apex.z) * e);
+  };
+  let tt = 0, puffT = 0;
+  R.fx.push({ o: spr, t: dur + 0.05, upd: (dt, f) => {
+    tt += dt; const k = Math.min(1, tt / dur), p = at(k), q = at(Math.max(0, k - 0.02));
+    spr.position.copy(p);
+    pA.copy(q).project(camera); pB.copy(p).project(camera); if (pB.distanceToSquared(pA) > 1e-10) spr.material.rotation = Math.atan2(pB.y - pA.y, (pB.x - pA.x) * (camera.aspect || 1));   // 螢幕上的飛行方向
+    puffT -= dt;
+    if (puffT <= 0) { puffT = 0.035; const pf = new T.Sprite(new T.SpriteMaterial({ color: MIS_TRAIL[id] || '#dfe6ee', transparent: true, opacity: 0.6, depthWrite: false })); pf.scale.setScalar(0.45); pf.position.copy(q); R.scene.add(pf);
+      R.fx.push({ o: pf, t: 0.5, upd: (d2, g) => { pf.material.opacity = Math.max(0, g.t / 0.5) * 0.6; pf.scale.setScalar(0.45 + (0.5 - g.t) * 1.2); if (g.t <= d2) pf.material.dispose(); } }); }
+    if (k >= 1 && !f.done) { f.done = true; f.t = 0; spr.material.dispose(); if (hit) hit(); }
+  } });
+}
+// 投射物：從 a 飛到 b，到了呼叫 hit（mis＝飛彈造型，只有 missile 用）
+R.shot = function (a, b, kind, hit, mis) {
+  if (kind === 'missile') { missileShot(a, b, mis, hit); return; }
+  const col = { cannon: '#222', harpoon: '#c8ccd2' }[kind] || '#fff';
+  const m = kind === 'harpoon' ? M.box(null, 0.08, 0.08, 1.6, col) : M.add(null, new T.IcosahedronGeometry(0.3, 0), col);
   m.position.copy(a); R.scene.add(m);
-  const dist = a.distanceTo(b), dur = Math.max(0.15, dist / (kind === 'missile' ? 40 : 60));
+  const dist = a.distanceTo(b), dur = Math.max(0.15, dist / 60);
   let tt = 0;
   R.fx.push({ o: m, t: dur + 0.05, upd: (dt, f) => {
     tt += dt; const k = Math.min(1, tt / dur);
-    m.position.lerpVectors(a, b, k); m.position.y += Math.sin(k * Math.PI) * (kind === 'missile' ? dist * 0.25 : kind === 'cannon' ? dist * 0.12 : 1);
+    m.position.lerpVectors(a, b, k); m.position.y += Math.sin(k * Math.PI) * (kind === 'cannon' ? dist * 0.12 : 1);
     m.lookAt(b);
     if (k >= 1 && !f.done) { f.done = true; f.t = 0; if (hit) hit(); }
   } });

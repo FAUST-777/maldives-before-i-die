@@ -163,6 +163,20 @@ function spark(h) {
   const up = h[h.length - 1] >= h[0];
   return `<svg class="spark" viewBox="0 0 ${w} ${ht}" width="${w}" height="${ht}"><polyline points="${pts}" fill="none" stroke="${up ? '#40e070' : '#ff5a5a'}" stroke-width="2"/></svg>`;
 }
+// 第 18 輪：補給屋的伴侶（招募／外觀／裝備）
+function compPanel(S) {
+  if (!S.comp) return `<hr class="sep"><h4>🤝 ${t('招募伴侶')}</h4><p class="muted small">${t('伴侶會一直跟在你身邊，你打誰他就打誰，有怪物打你他也會反擊（不會自己去找怪）。你學會的技能他也會用。生命和各項能力＝你的 70%。')}</p><div class="cost">${costHtml(D.COMP_COST)}</div><div class="brow"><button class="btn primary big" data-bact="recruit" ${gm().has(D.COMP_COST) ? '' : 'disabled'}>🤝 ${t('招募伴侶')}</button></div>`;
+  const C = S.comp, cs = gm().compStats(), RT0 = gm().RT, tab = UI.compTab || 'look';
+  const sw = (k, list) => list.map(c => `<button class="sw ${C.look[k] === c ? 'on' : ''}" style="background:${c}" data-cmp="${k}" data-v="${c}"></button>`).join('');
+  let body = '';
+  if (tab === 'look') body = `<div class="crow"><span>${t('名字')}</span><input id="compName" class="text-input sm" maxlength="20" value="${esc(C.name)}"><button class="btn sm" data-cmpname>${t('改名')}</button></div>
+    <div class="crow"><span>${t('性別')}</span><button class="btn ${C.look.gender === 'm' ? 'on' : ''}" data-cmp="gender" data-v="m">👦 ${t('男生')}</button><button class="btn ${C.look.gender === 'f' ? 'on' : ''}" data-cmp="gender" data-v="f">👧 ${t('女生')}</button></div>
+    ${C.look.gender === 'f' ? `<div class="crow"><span>${t('髮型')}</span><button class="btn sm ${C.look.hairStyle !== 'short' ? 'on' : ''}" data-cmp="hairStyle" data-v="long">${t('長髮')}</button><button class="btn sm ${C.look.hairStyle === 'short' ? 'on' : ''}" data-cmp="hairStyle" data-v="short">${t('短髮')}</button></div>` : ''}
+    <div class="crow"><span>${t('膚色')}</span>${sw('skin', D.SKIN)}</div><div class="crow"><span>${t('髮色')}</span>${sw('hair', D.HAIR)}</div>`;
+  else body = D.SLOTS.map(sl => { const ids = Object.keys(D.EQUIP).filter(id => D.EQUIP[id].slot === sl && S.own[id]); return `<div class="crow wrap"><span>${t(D.SLOT_N[sl])}</span><button class="btn sm ${!C.gear[sl] ? 'on' : ''}" data-cmpeq="${sl}" data-v="">${t('無')}</button>${ids.map(id => `<button class="btn sm ${C.gear[sl] === id ? 'on' : ''}" data-cmpeq="${sl}" data-v="${id}" title="${esc(t(D.EQUIP[id].n))}">${sl === 'head' && D.EQUIP[id].hw ? hwIcon(D.EQUIP[id].hw) : D.EQUIP[id].i} ${sl === 'head' ? '' : esc(t(D.EQUIP[id].n))}</button>`).join('')}</div>`; }).join('') + `<p class="muted small">${t('裝備用你自己包包裡的（跟你共用）。')}</p>`;
+  return `<hr class="sep"><div class="chead">${dollImg(gm().rigLook(C), 84)}<div><h4>🤝 ${esc(C.name)}</h4><p class="small">❤ ${Math.ceil(RT0.comp.down > 0 ? 0 : Math.min(RT0.comp.hp || cs.maxHp, cs.maxHp))}/${cs.maxHp}　⚔ ${cs.atkFinal}　🛡 ${cs.def}</p><p class="muted small">${RT0.comp.down > 0 ? t('倒下了，{s} 秒後回來', { s: Math.ceil(RT0.comp.down) }) : t('能力＝你的 70%，會用你學會的技能')}</p></div></div>
+    <div class="brow"><button class="btn ${tab === 'look' ? 'on' : ''}" data-comptab="look">🎨 ${t('外觀')}</button><button class="btn ${tab === 'gear' ? 'on' : ''}" data-comptab="gear">🎒 ${t('裝備')}</button></div>${body}`;
+}
 function renderSheet(force) {
   const k = UI.sheetK; if (!k) return;
   const S = St(); let title = '', h = '';
@@ -175,15 +189,16 @@ function renderSheet(force) {
     const B = D.BUILD[b.t]; title = `${B.i} ${t(B.n)}`;
     if (b.t === 'filter') { const n = gm().filterCount(b); h = `<p>${t('儲水：{a}/{b} 瓶', { a: n, b: D.FILTER.cap })}${S.weather.k === 'rain' ? t('（下雨中，兩倍快 🌧）') : ''}</p><div class="brow"><button class="btn primary big" data-bact="collect" ${n ? '' : 'disabled'}>💧 ${t('拿 {n} 瓶淡水', { n })}</button></div>`; }
     if (b.t === 'farm') {
-      if (!b.crop) h = `<p>${t('空的田地，要種什麼？')}</p>` + Object.entries(D.CROPS).map(([id, C]) => `<div class="card"><div class="ic">${D.ITEMS[id].i}</div><div class="tx"><b>${t(C.n)}</b><div class="muted small">${t('約 {m} 分鐘成熟（下雨長比較快）・種子 ×{n}', { m: Math.round(C.grow / 60 * 10) / 10, n: S.inv[C.seed] || 0 })}</div></div><button class="btn primary" data-bact="plant" data-arg="${id}" ${S.inv[C.seed] > 0 ? '' : 'disabled'}>${t('種下')}</button></div>`).join('');
-      else { const st = gm().cropStage(b), C = D.CROPS[b.crop]; h = `<p>${D.ITEMS[b.crop].i} ${t(C.n)}：${st >= 1 ? `<b class="okc">${t('成熟了！')}</b>` : t('成長中 {p}%（還要約 {t}）', { p: Math.floor(st * 100), t: fmtT((1 - st) * C.grow * 1000) })}</p><div class="pbar"><i style="width:${st * 100}%"></i></div><div class="brow"><button class="btn good big" data-bact="harvest" ${st >= 1 ? '' : 'disabled'}>🧺 ${t('收成')}</button></div>`; }
+      // 第 18 輪：水耕農場＝淡水＋自己長的作物
+      const n = gm().filterCount(b), wtr = `<p>💧 ${t('儲水：{a}/{b} 瓶', { a: n, b: D.FILTER.cap })}${S.weather.k === 'rain' ? t('（下雨中，兩倍快 🌧）') : ''}</p><div class="brow"><button class="btn primary" data-bact="collect" ${n ? '' : 'disabled'}>💧 ${t('拿 {n} 瓶淡水', { n })}</button></div><hr class="sep">`;
+      { const st = gm().cropStage(b), C = D.CROPS[b.crop]; h = wtr + `<p>${D.ITEMS[b.crop].i} ${t(C.n)}：${st >= 1 ? `<b class="okc">${t('成熟了！')}</b>` : t('成長中 {p}%（還要約 {t}）', { p: Math.floor(st * 100), t: fmtT((1 - st) * C.grow * 1000) })}</p><div class="pbar"><i style="width:${st * 100}%"></i></div><div class="brow"><button class="btn good big" data-bact="harvest" ${st >= 1 ? '' : 'disabled'}>🧺 ${t('收成')}</button></div><p class="muted small">${t('作物會自己長，收完會自動再長新的。')}</p>`; }
     }
     if (b.t === 'coop' || b.t === 'pond') {
       const e = gm().animals(b), egg = D.ITEMS[B.egg];
       h = `<p>${B.i} ×<b>${b.n}</b>（${t('最多 {n}', { n: D.ANIMAL.max })}）・${egg.i}${t(egg.n)} <b>${e}/${D.ANIMAL.eggCap}</b></p><p class="muted small">${t('兩隻以上會慢慢繁殖。')}</p>
         <div class="brow"><button class="btn primary" data-bact="eggs" ${e ? '' : 'disabled'}>${t('撿蛋')}</button><button class="btn" data-bact="addPet" ${b.n < D.ANIMAL.max && gm().has(D.ANIMAL.addCost) ? '' : 'disabled'}>${t('抓一隻來養（🪵10）')}</button><button class="btn danger" data-bact="kill" ${b.n ? '' : 'disabled'}>${t('宰一隻（🍖+2）')}</button></div>`;
     }
-    if (b.t === 'house') h = `<p>${t('生命 {a}/{b}・情緒 {c}', { a: Math.ceil(S.hp), b: gm().maxHp(), c: Math.ceil(S.mood) })}</p><p class="muted small">${gm().isNight() ? t('現在是晚上，可以一覺睡到天亮。') : t('休息一下就能回滿生命、心情變好。')}</p><div class="brow"><button class="btn primary big" data-bact="rest">${gm().isNight() ? t('😴 睡到天亮') : t('😌 休息')}</button></div><div class="brow"><button class="btn" data-flagedit="house">🚩 ${t('更改旗子')}</button></div>`;
+    if (b.t === 'house') h = `<p>${t('生命 {a}/{b}・情緒 {c}', { a: Math.ceil(S.hp), b: gm().maxHp(), c: Math.ceil(S.mood) })}</p><p class="muted small">${gm().isNight() ? t('現在是晚上，可以一覺睡到天亮。') : t('休息一下就能回滿生命、心情變好。')}</p><div class="brow"><button class="btn primary big" data-bact="rest">${gm().isNight() ? t('😴 睡到天亮') : t('😌 休息')}</button></div><div class="brow"><button class="btn" data-flagedit="house">🚩 ${t('更改旗子')}</button></div>` + compPanel(S);
     if (b.t === 'dock') h = `<p>${t('靠在這座島時，可以在「🎒 選單 → 船隻」升級船的每個部位。')}</p><div class="brow"><button class="btn" data-bact="fix" ${S.ship.hp >= gm().boatMax() ? 'disabled' : ''}>🔧 ${t('免費修船')}</button><button class="btn primary" data-menu="ship">⚓ ${t('船隻改造')}</button></div>`;
     if (b.t === 'radar') {
       const lv = b.lv || 1, nx = lv < D.RADAR.max ? D.RADAR.cost(lv + 1) : null;
@@ -635,6 +650,11 @@ document.addEventListener('click', e => {
   if ('secret' in d) {
     const inp = $('#secretCode'), code = inp ? inp.value.trim() : '';
     if (code === D.SECRET_FLAGS) { gm().flagAll(); UI.toast(t('🔮 神秘的力量……所有島嶼都插上旗子，可以傳送到任何一座島了！'), 'good'); if (inp) inp.value = ''; return; }
+    if (code === D.SECRET_ALL) {   // 第 18 輪：全部人物裝備＋頭飾、船的每個部位升到最高
+      Object.keys(D.EQUIP).forEach(id => { S.own[id] = 1; });
+      D.SHIP_SLOTS.forEach(k => { S.ship.lv[k] = D.SHIP[k].max; }); S.ship.hp = gm().boatMax(); gm().rebuildBoat();
+      UI.toast(t('🔮 神秘的力量……拿到全部人物裝備和頭飾，船的每個部位都升到最高了！'), 'good'); if (inp) inp.value = ''; gm().save(); hud(); return;
+    }
     if (code === D.SECRET_CODE) {
       Object.keys(D.ITEMS).forEach(k => { S.inv[k] = 9999; });
       S.hp = gm().maxHp(); S.sup = 100; S.mood = 100; S.ship.hp = gm().boatMax();
@@ -680,6 +700,10 @@ document.addEventListener('click', e => {
   if (d.build) { UI.sheet(null); gm().placeStart(d.build); return; }
   if ('placeok' in d) { gm().placeOk(); return; }
   if ('placeno' in d) { gm().placeCancel(); return; }
+  if (d.comptab) { UI.compTab = d.comptab; renderSheet(true); return; }
+  if (d.cmp) { gm().compSet({ look: { [d.cmp]: d.v } }); renderSheet(true); return; }
+  if (d.cmpeq) { gm().compSet({ slot: d.cmpeq, id: d.v }); renderSheet(true); return; }
+  if ('cmpname' in d) { const el = $('#compName'); gm().compSet({ name: el ? el.value.trim() : '' }); renderSheet(true); return; }
   if (d.bact) { const bi = +UI.sheetK.slice(4); gm().B_ACT[d.bact](bi, d.arg, d.n); gm().save(); renderSheet(true); return; }
   if ('tutopen' in d) { S.tutHide = false; UI.quest(true); return; }
   if ('tutfold' in d) { questOpenT = 0; UI.quest(); return; }

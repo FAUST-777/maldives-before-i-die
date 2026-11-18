@@ -470,17 +470,34 @@ M.building = function (t, b) {
     add(g, cgeo(0.9, 0.2, 0.6, 10), '#a0b8c8', 0, 1.7, 0);
     box(g, 0.1, 0.4, 0.1, '#555', 0.8, 0.3, 0);
     const lv = add(g, cgeo(0.6, 0.6, 0.05, 10), '#4fc3f7', 0, 1.42, 0); g.userData.water = lv;
-  } else if (t === 'farm') {
+  } else if (t === 'farm') {   // 第 18 輪：水耕農場＝田地＋角落的淡水過濾塔＋澆水管
     box(g, 3.2, 0.25, 3.2, '#6b4a2b', 0, 0.12, 0);
     for (let i = 0; i < 4; i++) box(g, 3.0, 0.12, 0.35, '#4a321c', 0, 0.28, -1.1 + i * 0.73);
     const crop = new T.Group(); g.add(crop); g.userData.crop = crop;
     for (const s of [-1, 1]) box(g, 0.08, 0.6, 3.3, '#8a6a43', s * 1.65, 0.3, 0);
-  } else if (t === 'house') {
-    box(g, 4, 2.4, 3.4, '#c89a5e', 0, 1.2, 0);
-    const roof = add(g, cgeo(0, 3.4, 1.6, 4), '#9b3b2b', 0, 3.2, 0); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.85);
-    box(g, 0.9, 1.5, 0.05, '#5a3a20', 0, 0.75, -1.72);
-    box(g, 0.8, 0.6, 0.05, '#7fc8f0', 1.2, 1.4, -1.72);
-    box(g, 0.4, 0.8, 0.4, '#777', 1.2, 3.4, 0.6);
+    const tk = new T.Group(); tk.position.set(2.05, 0, -1.3); g.add(tk);
+    cyl(tk, 0.5, 0.55, 1.3, '#6f8faf', 0, 0.65, 0, 10); add(tk, cgeo(0.65, 0.15, 0.45, 10), '#a0b8c8', 0, 1.5, 0);
+    const lv = add(tk, cgeo(0.42, 0.42, 0.05, 10), '#4fc3f7', 0, 1.0, 0); g.userData.water = lv;
+    box(g, 0.08, 0.08, 2.9, '#9aa3ad', 1.75, 0.55, 0.05); for (let k = 0; k < 4; k++) box(g, 0.06, 0.18, 0.06, '#4fc3f7', 1.75, 0.42, -1.1 + k * 0.73);   // 澆水管
+  } else if (t === 'house') {   // 第 18 輪：蒸氣龐克補給屋——鉚釘鐵板牆、黃銅框、圓舷窗、銅管、齒輪、煙囪、銅圓頂
+    const BR = '#c8933a', CU = '#b5653a', IRON = '#4a4540', DARK = '#2e2a26';
+    box(g, 4.4, 0.3, 3.8, DARK, 0, 0.15, 0);                                  // 底座
+    box(g, 4, 2.4, 3.4, '#6b5a48', 0, 1.5, 0);                                 // 牆
+    for (let k = 0; k < 5; k++) box(g, 0.12, 2.4, 0.06, BR, -1.8 + k * 0.9, 1.5, -1.72);   // 黃銅肋條
+    box(g, 4.1, 0.16, 0.08, BR, 0, 0.42, -1.72); box(g, 4.1, 0.16, 0.08, BR, 0, 2.6, -1.72);
+    for (let k = 0; k < 9; k++) box(g, 0.07, 0.07, 0.04, '#e8c070', -1.8 + k * 0.45, 2.6, -1.78);   // 鉚釘
+    box(g, 1.0, 1.6, 0.08, '#3a2a1a', 0, 1.1, -1.74); box(g, 1.15, 0.12, 0.1, BR, 0, 1.95, -1.76);   // 門
+    add(g, cache('wheel', () => new T.TorusGeometry(0.22, 0.05, 4, 10)), BR, 0.25, 1.1, -1.8);        // 門上的轉輪
+    for (const x of [-1.3, 1.3]) { const p = add(g, cache('port', () => new T.TorusGeometry(0.32, 0.08, 5, 12)), BR, x, 1.7, -1.76); add(g, cgeo(0.28, 0.28, 0.04, 12), basic('#ffd27a'), x, 1.7, -1.74).rotation.x = Math.PI / 2; p.rotation.y = 0; }   // 發光圓舷窗
+    const dome = add(g, cache('dome', () => new T.SphereGeometry(2.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)), CU, 0, 2.7, 0); dome.scale.set(1, 0.6, 0.85);   // 銅圓頂
+    add(g, cgeo(0.15, 0.15, 0.5, 8), BR, 0, 4.0, 0); add(g, sgeo(0.2), basic('#7cf0d0'), 0, 4.35, 0);   // 頂上的避雷針燈
+    cyl(g, 0.28, 0.32, 1.8, IRON, 1.4, 4.0, 0.9, 8); cyl(g, 0.38, 0.38, 0.18, BR, 1.4, 4.9, 0.9, 8);   // 煙囪
+    const smoke = new T.Group(); smoke.position.set(1.4, 5.2, 0.9); g.add(smoke); g.userData.smoke = smoke;
+    for (let k = 0; k < 3; k++) add(smoke, sgeo(0.3 + k * 0.08), new T.MeshBasicMaterial({ color: '#cfcfcf', transparent: true, opacity: 0.55, depthWrite: false }), 0, k * 0.6, 0);
+    const gear = (x, y, r) => { const gg = new T.Group(); gg.position.set(x, y, -1.82); g.add(gg); add(gg, cache('gear' + r, () => new T.TorusGeometry(r, r * 0.25, 4, 12)), BR, 0, 0, 0); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; add(gg, bgeo(r * 0.3, r * 0.3, 0.08), BR, Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2, 0); } return gg; };
+    g.userData.gears = [gear(-1.55, 0.85, 0.32), gear(-1.0, 0.65, 0.2)];   // 會轉的齒輪
+    for (const z of [-1, 1]) box(g, 0.14, 0.14, 3.0, CU, -2.08, 1.9 + z * 0.35, 0);   // 側面銅管
+    cyl(g, 0.45, 0.45, 1.0, CU, -2.4, 0.8, 1.0, 10); box(g, 0.5, 0.12, 0.12, BR, -2.4, 1.35, 1.0);   // 鍋爐桶
   } else if (t === 'coop' || t === 'pond') {
     if (t === 'coop') { box(g, 1.6, 1.1, 1.2, '#d0a060', -0.8, 0.55, 0.8); add(g, cgeo(0, 1.3, 0.7, 4), '#a0522d', -0.8, 1.45, 0.8).rotation.y = Math.PI / 4; }
     else add(g, cgeo(2, 2, 0.12, 14), '#4fa3d8', 0, 0.08, 0);

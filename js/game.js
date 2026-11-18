@@ -8,23 +8,24 @@ const t = (s, p) => G.t(s, p);
 const now = () => Date.now() + (G.skew || 0);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ri = (a, b) => G.rint(a, b);
+const pick1 = a => a[Math.floor(Math.random() * a.length)];
 let S = null, noSave = false;
 const RT = G.RT = { loaded: new Map(), sea: [], boat: { dest: null, spd: 0, cds: {} }, p: { x: 0, z: 0, y: 1, dest: null, act: null, cd: 0, anim: 'idle', at: 0, dx: 1, dz: 0 },
-  dog: { x: 0, z: 0, cd: 0, anim: 'idle', at: 0, dx: 1, dz: 0, happy: 0 }, fish: null, place: null, focus: null, combatT: -99, flash: 0, streamT: 0, seaT: 20, dig: 100, msgT: 0,
+  dog: { x: 0, z: 0, cd: 0, anim: 'idle', at: 0, dx: 1, dz: 0, happy: 0 }, comp: { x: 0, z: 0, cd: 0, anim: 'idle', at: 0, dx: 1, dz: 0, hp: 1, down: 0, sk: { spin: 2, wave: 3 }, tg: null }, fish: null, place: null, focus: null, combatT: -99, flash: 0, streamT: 0, seaT: 20, dig: 100, msgT: 0,
   petCd: 0, spam: 0, spamT: 0, moodHint: 30, evT: 180, fuelT: 0, rainbow: 0, sk: { spin: 0, wave: 0 }, menuCam: false };
 
 function newSave() {
   return {
     v: 2, name: '', look: { gender: 'm', hair: D.HAIR[0], skin: D.SKIN[1], hairStyle: 'long' }, dog: { breed: 'shiba', coat: 0, name: '小柴' },
     time: 7 * 60, weather: { k: 'sun', left: 300 }, hp: 100, sup: 85, mood: 80, lv: 1, xp: 0,
-    inv: { can: 3, water: 4, seed_potato: 3 }, gear: Object.assign({ head: null, acc: null }, D.START_GEAR), own: { cutter: 1, tee: 1, slippers: 1 }, rod: false,
+    inv: { can: 3, water: 4 }, gear: Object.assign({ head: null, acc: null }, D.START_GEAR), own: { cutter: 1, tee: 1, slippers: 1 }, rod: false,
     skills: { dodge: 0, spin: 0, wave: 0 }, flagSt: Object.assign({}, D.FLAG_DEFAULT), bossT: {}, mkt: null, shop: null,
     ship: { lv: { hull: 1, bow: 1, engine: 1, cabin: 1, cannon: 0, harpoon: 0, missile: 0 }, look: { hull: 0, bow: 0, engine: 0, cabin: 0, cannon: 0, harpoon: 0, missile: 0 }, hp: 240 },
     boat: { x: 0, z: 0, yaw: 0 }, ring: 1,
     land: null, px: 0, pz: 0, landAt: null,
     isl: {}, lore: [], seen: [0], tut: 0, tutHide: false, sunsetDay: 0,
     stats: { sailed: 0, fish: 0, ate: 0, pets: 0, landed: 0, wood: 0, built: {}, planted: 0, kills: 0, seaKills: 0, bosses: 0 },
-    done: false, created: false,
+    done: false, created: false, comp: null,   // 第 18 輪：comp＝伴侶 { name, look, gear }
   };
 }
 function load() {
@@ -36,6 +37,8 @@ function load() {
   ['look', 'dog', 'gear', 'own', 'boat', 'stats', 'weather', 'skills', 'flagSt', 'bossT'].forEach(k => { o[k] = Object.assign(newSave()[k], v[k] || {}); });
   o.ship = { lv: Object.assign(newSave().ship.lv, (v.ship || {}).lv || {}), look: Object.assign(newSave().ship.look, (v.ship || {}).look || {}), hp: (v.ship || {}).hp || 240 };
   o.stats.built = o.stats.built || {};
+  ['seed_potato', 'seed_corn', 'seed_tomato'].forEach(k => { delete o.inv[k]; });   // 第 18 輪：拿掉種子
+  if (o.comp) o.comp.gear = Object.assign({ head: null, weapon: null, body: null, feet: null, acc: null }, o.comp.gear || {});
   return o;
 }
 function save() { if (noSave || !S) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式 */ } }
@@ -59,9 +62,16 @@ const curIsl = () => (S.land == null ? null : W.islands[S.land]);
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // ---------------- 能力值、等級 ----------------
-function stats() {
+function stats() { return statsOf(S.gear); }
+// 第 18 輪：伴侶＝同樣公式（用伴侶身上的裝備）× 70%
+function compStats() {
+  const o = statsOf(S.comp.gear), k = D.COMP_K;
+  o.maxHp = o.hp = Math.round(o.maxHp * k); o.atkFinal = Math.max(1, Math.round(o.atkFinal * k)); o.def = Math.round(o.def * k); o.dodge = o.dodge * k;
+  return o;
+}
+function statsOf(gear) {
   const o = { atk: 4 + (S.lv - 1) * D.LV.atk, def: 0, hp: 100 + (S.lv - 1) * D.LV.hp, spd: 0, moodRes: 0, pet: 0, dr: 0, bossDmg: 0, regen: 0 };
-  D.SLOTS.forEach(sl => { const e = D.EQUIP[S.gear[sl]]; if (!e || sl === 'head') return; ['atk', 'def', 'hp', 'spd', 'moodRes', 'pet', 'dr', 'bossDmg', 'regen'].forEach(k => { o[k] += e[k] || 0; }); });
+  D.SLOTS.forEach(sl => { const e = D.EQUIP[gear[sl]]; if (!e || sl === 'head') return; ['atk', 'def', 'hp', 'spd', 'moodRes', 'pet', 'dr', 'bossDmg', 'regen'].forEach(k => { o[k] += e[k] || 0; }); });
   o.hp += (S.lore || []).reduce((s, k) => s + ((D.LORE[k] && D.LORE[k].hp) || 0), 0);   // 第 12 輪：其他遊戲隱藏故事，每篇 +5
   o.maxHp = o.hp;
   o.dodge = D.SKILLS.dodge.val[S.skills.dodge || 0];
@@ -107,15 +117,15 @@ function rigLook(src) {
     accessory: eq('acc') ? Object.assign({}, eq('acc').look) : null,
   };
 }
-function personSheet() {
+function personSheet(src) {
   G.RIG.SCALE = 1;
-  const sh = G.RIG.sheet(rigLook()), total = Math.round(sh.canvas.width / sh.fw), frames = {};
+  const sh = G.RIG.sheet(rigLook(src)), total = Math.round(sh.canvas.width / sh.fw), frames = {};
   Object.entries(sh.frames).forEach(([a, xs]) => { frames[a] = xs.map(x => Math.round(x / sh.fw)); });
   return { canvas: sh.canvas, total, fw: sh.fw, fh: sh.fh, frames };
 }
 
 // ---------------- 模型 ----------------
-const MD = { boat: null, pm: null, dm: null, cm: null, bob: null, mark: null, t101: null };
+const MD = { boat: null, pm: null, dm: null, cm: null, bob: null, mark: null, t101: null, comp: null };
 function rebuildBoat() {
   const old = MD.boat; if (old) { R.remove(old.g); R.picks.delete(old.g); }
   MD.boat = M.boat(S.ship); MD.boat.g.rotation.order = 'YXZ'; R.add(MD.boat.g);
@@ -131,6 +141,15 @@ function rebuildPerson() {
   MD.pm = R.sprite(sh, 2.9, G.RIG.ORIGIN_Y); MD.pm.frames = sh.frames;
   if (par) par.add(MD.pm.g); seatAll();
 }
+// 第 18 輪：伴侶模型（跟主角同一套人物模組）
+function rebuildComp() {
+  const par = MD.comp && MD.comp.g.parent;
+  if (MD.comp) { R.remove(MD.comp.g); MD.comp.dispose(); MD.comp = null; }
+  if (!S.comp) return;
+  const sh = personSheet(S.comp);
+  MD.comp = R.sprite(sh, 2.9, G.RIG.ORIGIN_Y); MD.comp.frames = sh.frames;
+  if (par) par.add(MD.comp.g); seatAll();
+}
 function rebuildDog() {
   if (MD.dm) { R.remove(MD.dm.g); MD.dm.dispose(); }
   const sh = G.PETS.dogSheet(S.dog);
@@ -143,9 +162,11 @@ function seatAll() {
   if (S.land == null) {
     if (MD.pm) { MD.boat.g.add(MD.pm.g); MD.pm.g.position.copy(MD.boat.seat.player); }
     if (MD.dm) { MD.boat.g.add(MD.dm.g); MD.dm.g.position.copy(MD.boat.seat.dog); }
+    if (MD.comp) { MD.boat.g.add(MD.comp.g); MD.comp.g.position.copy(MD.boat.seat.player).add(V(-0.95, 0, 0.9)); MD.comp.g.visible = true; }
   } else {
     if (MD.pm) R.add(MD.pm.g);
     if (MD.dm) R.add(MD.dm.g);
+    if (MD.comp) R.add(MD.comp.g);
   }
 }
 
@@ -231,8 +252,9 @@ function setFlagStyle(st) { S.flagSt = Object.assign({}, st); M.flagTexture(S.fl
 
 // ---------------- 建築狀態 ----------------
 const raining = () => S.weather.k === 'rain';
-function filterCount(b) { const per = D.FILTER.period * (raining() ? 0.5 : 1); return Math.min(D.FILTER.cap, Math.floor((now() - b.at) / per)); }
+function filterCount(b) { if (b.at == null) b.at = now(); const per = D.FILTER.period * (raining() ? 0.5 : 1); return Math.min(D.FILTER.cap, Math.floor((now() - b.at) / per)); }
 function cropStage(b) {
+  if (!b.crop && b.t === 'farm') { b.crop = pick1(Object.keys(D.CROPS)); b.pt = now(); }   // 第 18 輪：不用種子，自己長
   if (!b.crop) return -1;
   const f = (now() - b.pt) / (D.CROPS[b.crop].grow * 1000 * (raining() ? 0.67 : 1));
   return Math.max(0, Math.min(1, f));
@@ -247,6 +269,7 @@ function bldVisual(x) {
   const b = x.b, m = x.mesh;
   if (b.t === 'filter' && m.userData.water) { const n = filterCount(b); m.userData.water.visible = n > 0; m.userData.water.position.y = 0.2 + n / D.FILTER.cap * 1.2; }
   if (b.t === 'farm') {
+    if (m.userData.water) { const n = filterCount(b); m.userData.water.visible = n > 0; m.userData.water.position.y = 0.3 + n / D.FILTER.cap * 1.0; }
     const st = cropStage(b), key = b.crop ? `${b.crop}${st >= 1 ? 2 : st > 0.5 ? 1 : 0}` : '';
     if (m.userData.ck !== key) { m.userData.ck = key; m.userData.crop.clear(); if (b.crop) m.userData.crop.add(M.crop(b.crop, st >= 1 ? 1 : st > 0.5 ? 0.6 : 0.2)); }
   }
@@ -281,6 +304,7 @@ function land(isl) {
   S.land = isl.id; S.landAt = { x: isl.x + Math.cos(th) * r, z: isl.z + Math.sin(th) * r };
   RT.p.x = S.px = S.landAt.x; RT.p.z = S.pz = S.landAt.z; RT.p.dest = null; setAct(null);
   RT.dog.x = RT.p.x + 1.2; RT.dog.z = RT.p.z + 1.2;
+  RT.comp.x = RT.p.x - 1.2; RT.comp.z = RT.p.z + 1.2; RT.comp.down = 0; RT.comp.tg = null;
   S.stats.landed++;
   const st = islS(isl.id);
   if (!st.visited) { st.visited = true; addMood(5); }
@@ -373,6 +397,7 @@ function tick(dt) {
   weaponsTick(dt);
   stream(false);
   RT.sk.spin = Math.max(0, RT.sk.spin - dt); RT.sk.wave = Math.max(0, RT.sk.wave - dt);
+  if (S.land != null) { const L = RT.loaded.get(S.land); if (L) L.blds.forEach(x => { if (!x) return; const u = x.mesh.userData; if (u.gears) u.gears.forEach((gg, i) => { gg.rotation.z += dt * (i ? -1.6 : 1); }); if (u.smoke) u.smoke.children.forEach((p, i) => { const k = (R.t * 0.4 + i / 3) % 1; p.position.y = k * 1.8; p.scale.setScalar(0.6 + k); p.material.opacity = 0.55 * (1 - k); }); }); }   // 第 18 輪：補給屋齒輪、煙
   if ((slowT -= dt) <= 0) {
     slowT = 0.5;
     tutCheck(); respawnTick(); marketTick();
@@ -543,7 +568,6 @@ function reel() {
   else if (k === 'hw') { toast(t('🎣 釣到一頂……頭飾？'), 'good'); gainEquip(D.HEADWEAR.map(h => 'hw_' + h), p); }
   else if (k === 'mat') give({ [D.MATS[ri(0, 2)]]: ri(6, 15) }, p);
   else {
-    if (k === 'seed') k = ['seed_potato', 'seed_corn', 'seed_tomato'][ri(0, 2)];
     give({ [k]: k === 'metal' ? ri(3, 6) : 1 }, p);
     if (k === 'goldfish') addMood(5);
   }
@@ -582,7 +606,7 @@ function seaTick(dt) {
     if (!sb.roam) return;
     const live = RT.sea.find(m => m.sid === sb.id);
     if (live) { sb.x = live.x; sb.z = live.z; return; }
-    const a = now() / 1000 / D.PIRATE.period * Math.PI * 2; sb.x = W.MAL.x + Math.cos(a) * D.PIRATE.orbit; sb.z = W.MAL.z + Math.sin(a) * D.PIRATE.orbit;
+    const a = now() / 1000 / D.PIRATE.period * Math.PI * 2 + (sb.ph || 0); sb.x = W.MAL.x + Math.cos(a) * D.PIRATE.orbit; sb.z = W.MAL.z + Math.sin(a) * D.PIRATE.orbit;
   });
   // 海上 BOSS：開進 BOSS 海域就出現
   W.seaBoss.forEach(sb => {
@@ -651,7 +675,7 @@ function pirateTick(m, B, d, dx, dz, dt, ss) {
         S.ship.hp = Math.max(0, S.ship.hp - dmg); RT.combatT = R.t; R.float(`-${dmg}`, V(S.boat.x, 3, S.boat.z), 'hurt');
         if (Wp.slow) { RT.boat.spd *= Wp.slow; hint(t('🪝 被海盜的魚叉勾住了！')); }
         if (S.ship.hp <= 0) sink();
-      });
+      }, 's_drill');
     }
   }
   let dy = Math.atan2(-vx, -vz) - m.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.yaw += Math.max(-dt * 1.5, Math.min(dt * 1.5, dy));
@@ -680,7 +704,7 @@ function weaponsTick(dt) {
     bt.cds[k] = W2.cd; RT.combatT = R.t;
     const from = new T.Vector3(); (mt || MD.boat.g).getWorldPosition(from); from.y += 0.6;
     const to = V(tg.x, (tg.parts.g.position.y || 0) + 1, tg.z), target = tg, dmg = W2.dmg[lv];
-    R.shot(from, to, k, () => { if (target.hp > 0 && RT.sea.includes(target)) hurtSea(target, dmg); R.burst(to, k === 'harpoon' ? '#c8ccd2' : '#ff9a3a', k === 'missile' ? 16 : 6, k === 'missile' ? 9 : 5); });
+    R.shot(from, to, k, () => { if (target.hp > 0 && RT.sea.includes(target)) hurtSea(target, dmg); R.burst(to, k === 'harpoon' ? '#c8ccd2' : '#ff9a3a', k === 'missile' ? 16 : 6, k === 'missile' ? 9 : 5); }, ['s_swarm', 's_swarm', 's_swarm', 's_bio', 's_drill', 's_chick'][lv]);   // 第 18 輪：飛彈造型跟著等級
   }
 }
 function bossLoot(B, p) {
@@ -750,6 +774,7 @@ function landTick(dt) {
   if (MD.pm) MD.pm.g.position.set(P.x, P.y, P.z);
   for (const m of L.mons.slice()) { monTick(L, m, dt); if (S.land == null) return; }
   dogTick(L, dt);
+  compTick(L, dt);
   L.blds.forEach(x => x && x.pets.forEach(p => {
     p.t -= dt; if (p.t <= 0) { p.t = rnd(1, 3); p.tx = rnd(-1.6, 1.6); p.tz = rnd(-1.6, 1.6); }
     const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz); if (d > 0.1) { p.x += dx / d * dt * 0.8; p.z += dz / d * dt * 0.8; p.o.rotation.y = Math.atan2(-dx, -dz); }
@@ -759,7 +784,7 @@ function landTick(dt) {
   RT.dig -= dt;
   if (RT.dig <= 0) {
     RT.dig = rnd(80, 140);
-    const k = G.pickW([['metal', 3], ['wood', 3], ['stone', 2], ['seed_potato', 1], ['seed_corn', 1], ['seed_tomato', 1], ['can', 1], ['snack', 1]]);
+    const k = G.pickW([['metal', 3], ['wood', 3], ['stone', 2], ['coconut', 2], ['can', 1], ['snack', 1]]);
     const n = D.MATS.includes(k) ? ri(3, 8) : 1;
     S.inv[k] = (S.inv[k] || 0) + n;
     R.float(`${D.ITEMS[k].i}+${n}`, V(RT.dog.x, 2, RT.dog.z), 'loot');
@@ -813,8 +838,11 @@ function hurtMon(L, m, dmg, fx) {
   }
 }
 function monTick(L, m, dt) {
-  const B = D.MON[m.t], P = RT.p, dx = P.x - m.x, dz = P.z - m.z, dp = Math.hypot(dx, dz);
-  if (!m.aggro && dp < B.aggro) { m.aggro = true; if (m.boss) toast(t('⚠ BOSS「{n}」盯上你了！', { n: t(B.n) }), 'bad'); }
+  const B = D.MON[m.t], P = RT.p, dpP = Math.hypot(P.x - m.x, P.z - m.z);
+  if (!m.aggro && dpP < B.aggro) { m.aggro = true; if (m.boss) toast(t('⚠ BOSS「{n}」盯上你了！', { n: t(B.n) }), 'bad'); }
+  // 第 18 輪：伴侶比主人近就改打伴侶
+  const C = RT.comp, compOn = S.comp && MD.comp && !(C.down > 0), dc = compOn ? Math.hypot(C.x - m.x, C.z - m.z) : 1e9, useC = compOn && m.aggro && dc < dpP;
+  const dx = (useC ? C.x : P.x) - m.x, dz = (useC ? C.z : P.z) - m.z, dp = Math.hypot(dx, dz);
   if (m.aggro && Math.hypot(m.x - m.hx, m.z - m.hz) > (m.boss ? 40 : 26)) { m.aggro = false; m.wx = m.hx; m.wz = m.hz; m.wt = 4; }
   let vx = 0, vz = 0;
   m.atk = Math.max(0, m.atk - dt * 3);
@@ -824,6 +852,16 @@ function monTick(L, m, dt) {
       m.cd -= dt; m.yaw = Math.atan2(-dx, -dz);
       if (m.cd <= 0) {
         m.cd = B.cd; m.atk = 1;
+        if (useC) {   // 打伴侶
+          const cs = compStats(); m.hitComp = true;
+          if (Math.random() * 100 < cs.dodge) R.float(t('閃開！'), V(C.x, 2.8, C.z), 'loot');
+          else {
+            const dmg = Math.max(1, Math.round(m.dmg * (1 - cs.def / (cs.def + 40)) * (1 - cs.dr / 100)));
+            C.hp -= dmg; RT.combatT = R.t; R.float(`-${dmg}`, V(C.x, 2.8, C.z), 'hurt');
+            if (C.hp <= 0) { C.down = D.COMP_REVIVE; C.tg = null; toast(t('💫 {n} 倒下了，{s} 秒後回來', { n: esc0(S.comp.name), s: D.COMP_REVIVE }), 'bad'); }
+          }
+          return;
+        }
         const st = stats();
         if (Math.random() * 100 < st.dodge) { R.float(t('閃開！'), V(P.x, 2.8, P.z), 'loot'); }
         else {
@@ -856,6 +894,57 @@ function dogTick(L, dt) {
   if (dg.anim === 'attack' && dg.at > 0.3) dg.anim = 'idle';
   if (dg.anim !== 'attack') dg.anim = dg.happy > 0 ? 'happy' : moving ? 'walk' : 'idle';
   if (MD.dm) MD.dm.g.position.set(dg.x, W.groundY(isl, dg.x, dg.z), dg.z);
+}
+// 第 18 輪：伴侶 AI——跟在主人身邊；主人打誰就打誰；有怪在打主人（或打自己）就反擊；不主動找怪
+//   主人學會的技能伴侶也會（冷卻好了就優先放）；生命、攻擊、防禦＝主人的 70%
+const esc0 = s => String(s == null ? '' : s).replace(/[&<>"']/g, '');
+function compTick(L, dt) {
+  if (!S.comp || !MD.comp) return;
+  const P = RT.p, c = RT.comp, isl = L.isl, cs = compStats();
+  if (!(c.hp > 0) && !(c.down > 0)) c.hp = cs.maxHp;
+  c.hp = Math.min(c.hp, cs.maxHp);
+  if (c.down > 0) {
+    c.down -= dt; MD.comp.g.visible = false;
+    if (c.down <= 0) { c.down = 0; c.hp = cs.maxHp; c.x = P.x - 1.2; c.z = P.z + 1; MD.comp.g.visible = true; R.float(t('{n} 回來了！', { n: esc0(S.comp.name) }), V(c.x, 3, c.z), 'loot'); }
+    return;
+  }
+  MD.comp.g.visible = true;
+  let tg = P.act && P.act.kind === 'mon' && L.mons.includes(P.act.m) ? P.act.m : null;
+  if (!tg) tg = L.mons.find(m => m.aggro && (m.hitComp || Math.hypot(m.x - P.x, m.z - P.z) < m.r + 3)) || null;
+  c.tg = tg;
+  let tx, tz, stop;
+  if (tg) { tx = tg.x; tz = tg.z; stop = tg.r + 1.2; } else { const f = Math.atan2(P.dx, P.dz); tx = P.x - Math.sin(f) * 1.8 - 1.0; tz = P.z - Math.cos(f) * 1.8; stop = 0.8; }
+  const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
+  let moving = false;
+  if (d > stop) { const sp = Math.min(d - stop, (d > 8 ? 9 : 6.5) * dt); c.x += dx / d * sp; c.z += dz / d * sp; c.dx = dx; c.dz = dz; moving = true; }
+  else if (tg) { c.dx = dx; c.dz = dz; c.cd -= dt; if (c.cd <= 0) { c.cd = 0.8; c.anim = 'attack'; c.at = 0; hurtMon(L, tg, cs.atkFinal + ri(0, 1)); } }
+  for (const k of ['spin', 'wave']) {   // 技能：冷卻好了就優先放
+    c.sk[k] = Math.max(0, (c.sk[k] || 0) - dt);
+    const lv = S.skills[k], Sk = D.SKILLS[k]; if (!lv || !Sk || Sk.passive || c.sk[k] > 0 || !tg || tg.hp <= 0) continue;
+    const dmg = Math.round(cs.atkFinal * Sk.mult[lv]), dt2 = Math.hypot(tg.x - c.x, tg.z - c.z);
+    if (k === 'spin') {
+      if (dt2 > Sk.r + tg.r) continue;
+      c.sk.spin = Sk.cd; c.anim = 'attack'; c.at = 0; R.spinFx(V(c.x, W.groundY(isl, c.x, c.z), c.z), Sk.r);
+      L.mons.slice().forEach(m => { if (Math.hypot(m.x - c.x, m.z - c.z) <= Sk.r + m.r) hurtMon(L, m, dmg, 'skill'); });
+    } else {
+      if (dt2 > Sk.range + tg.r) continue;
+      c.sk.wave = Sk.cd; c.anim = 'attack'; c.at = 0; const t0 = tg;
+      R.waveFx(V(c.x, W.groundY(isl, c.x, c.z) + 1.3, c.z), V(tg.x, W.groundY(isl, tg.x, tg.z) + 1.3, tg.z), () => { if (t0.hp > 0 && L.mons.includes(t0)) hurtMon(L, t0, dmg, 'skill'); });
+    }
+    break;
+  }
+  const cl = W.clampIn(isl, c.x, c.z, 0.93); c.x = cl.x; c.z = cl.z;
+  c.at += dt; if (c.anim === 'attack' && c.at > 0.34) c.anim = 'idle';
+  if (c.anim !== 'attack') c.anim = moving ? 'walk' : 'idle';
+  MD.comp.g.position.set(c.x, W.groundY(isl, c.x, c.z), c.z);
+}
+function compSet(o) {   // 補給屋：改伴侶外觀／裝備
+  if (!S.comp) return;
+  if (o.look) Object.assign(S.comp.look, o.look);
+  if (o.slot) { const id = o.id || null; if (id && !S.own[id]) return; S.comp.gear[o.slot] = id; }
+  if (o.name != null) S.comp.name = String(o.name).slice(0, 20) || t(D.COMP_NAME);
+  RT.comp.hp = Math.min(RT.comp.hp || 1e9, compStats().maxHp);
+  rebuildComp(); save();
 }
 function respawnTick() {
   const tm = now();
@@ -912,6 +1001,7 @@ function animAll(dt) {
   }
   if (MD.pm) MD.pm.setFrame(MD.pm.frames[P.anim][frameOf(G.RIG.ANIMS, P.anim, P.anim === 'attack' ? P.at : R.t)], R.facingLeft(P.dx, P.dz));
   if (MD.dm) MD.dm.setFrame(MD.dm.frames[dg.anim][frameOf(G.PETS.DOG_ANIMS, dg.anim, dg.anim === 'attack' ? dg.at : R.t)], R.facingLeft(dg.dx, dg.dz));
+  if (MD.comp) { const c = RT.comp; if (S.land == null) { c.dx = -Math.sin(S.boat.yaw); c.dz = -Math.cos(S.boat.yaw); c.at += dt; if (c.anim !== 'attack' || c.at > 0.34) c.anim = 'idle'; } MD.comp.setFrame(MD.comp.frames[c.anim][frameOf(G.RIG.ANIMS, c.anim, c.anim === 'attack' ? c.at : R.t + 0.3)], R.facingLeft(c.dx, c.dz)); }
   if (MD.trav) MD.trav.setFrame(MD.trav.frames.idle[frameOf(G.RIG.ANIMS, 'idle', R.t + 0.5)], RT.p.x < MD.trav.g.position.x);
   if (RT.paramon && RT.paramon.parent) { const pm = RT.paramon; pm.position.y = pm.userData.y0 + Math.sin(R.t * 2.2) * 0.25; pm.rotation.y = Math.atan2(-(RT.p.x - pm.position.x), -(RT.p.z - pm.position.z)); pm.userData.body.rotation.z = Math.sin(R.t * 1.7) * 0.08; }
   if (MD.teach) MD.teach.setFrame(MD.teach.frames.idle[frameOf(G.RIG.ANIMS, 'idle', R.t + 1.1)], RT.p.x < MD.teach.g.position.x);
@@ -990,8 +1080,9 @@ function placeCancel() { const p = RT.place; if (!p) return; R.remove(p.ghost); 
 const bldOf = bi => islS(S.land).b[bi];
 const B_ACT = {
   collect(bi) { const b = bldOf(bi), n = filterCount(b); if (n <= 0) return; give({ water: n }); b.at = n >= D.FILTER.cap ? now() : b.at + n * D.FILTER.period * (raining() ? 0.5 : 1); },
-  plant(bi, crop) { const b = bldOf(bi), C = D.CROPS[crop]; if (b.crop || !(S.inv[C.seed] > 0)) return; S.inv[C.seed]--; b.crop = crop; b.pt = now(); S.stats.planted++; toast(t('🌱 種下了{n}', { n: t(C.n) }), 'good'); },
-  harvest(bi) { const b = bldOf(bi); if (cropStage(b) < 1) return; const C = D.CROPS[b.crop]; give({ [b.crop]: ri(...C.yield), [C.seed]: ri(...C.back) }); b.crop = null; addMood(3); },
+  plant(bi, crop) { const b = bldOf(bi); if (b.crop || !D.CROPS[crop]) return; b.crop = crop; b.pt = now(); S.stats.planted++; toast(t('🌱 種下了{n}', { n: t(C.n) }), 'good'); },
+  harvest(bi) { const b = bldOf(bi); if (cropStage(b) < 1) return; const C = D.CROPS[b.crop]; give({ [b.crop]: ri(...C.yield) }); b.crop = pick1(Object.keys(D.CROPS)); b.pt = now(); S.stats.harvested = (S.stats.harvested || 0) + 1; addMood(3); },   // 收完自己再長
+  recruit() { if (S.comp || !has(D.COMP_COST)) return; pay(D.COMP_COST); S.comp = { name: t(D.COMP_NAME), look: { gender: S.look.gender === 'm' ? 'f' : 'm', hair: pick1(D.HAIR), skin: pick1(D.SKIN), hairStyle: 'long' }, gear: { head: null, weapon: S.gear.weapon, body: S.gear.body, feet: S.gear.feet, acc: null } }; RT.comp.hp = compStats().maxHp; RT.comp.x = RT.p.x - 1.2; RT.comp.z = RT.p.z + 1; rebuildComp(); toast(t('🤝 招募了一位伴侶！可以在補給屋改外觀、換裝備'), 'good'); save(); },
   eggs(bi) { const b = bldOf(bi), n = animals(b); if (n <= 0) return; give({ [D.BUILD[b.t].egg]: n }); b.at = now(); },
   kill(bi) { const b = bldOf(bi); if (b.n <= 0) return; b.n--; give({ meat: 2 }); },
   addPet(bi) { const b = bldOf(bi); if (b.n >= D.ANIMAL.max || !has(D.ANIMAL.addCost)) return; pay(D.ANIMAL.addCost); b.n++; if (b.n === 2) b.bt = now(); toast(t('{i} 多了一隻', { i: D.BUILD[b.t].i }), 'good'); },
@@ -1185,9 +1276,9 @@ function tutCheck() {
 // ---------------- 對外 ----------------
 G.game = {
   get S() { return S; }, newSave, save, has, pay, give, maxHp, boatMax, stats, shipStats, hour, day, isNight, canLand, land, board, unstuck, tap, sailTo, fishStart, stopFish, reel,
-  placeStart, placeOk, placeCancel, B_ACT, filterCount, cropStage, animals, craftEquip, craftExtra, craftDiesel, equip, shipUp, shipLook, atDock, eat, eatBest, pet, plantFlag, teleport, nearRuin, investigate,
+  placeStart, placeAt, placeOk, placeCancel, B_ACT, filterCount, cropStage, animals, craftEquip, craftExtra, craftDiesel, equip, shipUp, shipLook, atDock, eat, eatBest, pet, plantFlag, teleport, nearRuin, investigate,
   useDiesel, dieselLeft, rigLook, rebuildPerson, rebuildDog, rebuildBoat, islS, curIsl, stream, now, creatorFocus, addMood, gainXP, skill, learnSkill, radarLv, setFlagStyle,
-  marketInit, shopStock, shopBuy, gainEquip, flagAll,
+  marketInit, shopStock, shopBuy, gainEquip, flagAll, compStats, compSet, rebuildComp, get RT() { return RT; },
   setNoSave(v) { noSave = v; },
   reset() { noSave = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); },
   importSave(v) { noSave = true; try { localStorage.setItem(SAVE_KEY, JSON.stringify(v)); } catch (e) { noSave = false; return false; } location.reload(); return true; },
@@ -1199,8 +1290,8 @@ G.game = {
     M.flagTexture(S.flagSt);
     MD.t101 = M.t101(); MD.t101.position.set(W.T101.x, 0, W.T101.z); R.add(MD.t101);
     W.landmarks.forEach(l => { const m = M.landmark(l.id); m.position.x = l.x; m.position.z = l.z; m.rotation.y = l.rot; R.add(m); });
-    rebuildBoat(); rebuildPerson(); rebuildDog();
-    if (S.land != null) { const isl = W.islands[S.land]; RT.p.x = S.px; RT.p.z = S.pz; RT.dog.x = S.px + 1; RT.dog.z = S.pz + 1; if (!S.landAt) S.landAt = { x: S.px, z: S.pz }; seatAll(); R.cam.tx = isl.x; R.cam.tz = isl.z; }
+    rebuildBoat(); rebuildPerson(); rebuildDog(); rebuildComp();
+    if (S.land != null) { const isl = W.islands[S.land]; RT.p.x = S.px; RT.p.z = S.pz; RT.dog.x = S.px + 1; RT.dog.z = S.pz + 1; RT.comp.x = S.px - 1; RT.comp.z = S.pz + 1; if (!S.landAt) S.landAt = { x: S.px, z: S.pz }; seatAll(); R.cam.tx = isl.x; R.cam.tz = isl.z; }
     else { R.cam.tx = S.boat.x; R.cam.tz = S.boat.z; }
     stream(true);
     if (S.land != null && !RT.loaded.has(S.land)) loadIsl(W.islands[S.land]);

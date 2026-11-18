@@ -38,16 +38,16 @@ D.ITEMS = {
   tomato: { n: '番茄', i: '🍅', sup: 14, mood: 2 },
   bandage: { n: '繃帶', i: '🩹', heal: 40, d: '回復 40 生命。' },
   snack: { n: '狗狗零食', i: '🦴', mood: 25, d: '餵狗狗吃，狗狗開心你也開心（情緒 +25）。' },
-  seed_potato: { n: '馬鈴薯種子', i: '🌰' }, seed_corn: { n: '玉米種子', i: '🌰' }, seed_tomato: { n: '番茄種子', i: '🌰' },
+  // 第 18 輪：拿掉種子（農場自己長作物）
 };
 D.MATS = ['wood', 'stone', 'metal'];
 D.MAT_N = { wood: '木頭', stone: '石頭', metal: '金屬' };
 
 // ---------------- 作物 ----------------
 D.CROPS = {
-  potato: { n: '馬鈴薯', seed: 'seed_potato', grow: 150, yield: [3, 5], back: [1, 2] },
-  corn: { n: '玉米', seed: 'seed_corn', grow: 210, yield: [3, 4], back: [1, 2] },
-  tomato: { n: '番茄', seed: 'seed_tomato', grow: 180, yield: [4, 6], back: [1, 2] },
+  potato: { n: '馬鈴薯', grow: 150, yield: [3, 5] },
+  corn: { n: '玉米', grow: 210, yield: [3, 4] },
+  tomato: { n: '番茄', grow: 180, yield: [4, 6] },
 };
 
 // ---------------- 角色外觀（沿用天空裂洞物語的人物模組）----------------
@@ -151,14 +151,14 @@ D.SHIP_STYLES = [
 
 // ---------------- 陸地建築 ----------------
 D.BUILD = {
-  filter: { n: '淡水過濾器', i: '🚰', r: 1.4, cost: { wood: 20, stone: 15 }, d: '每 40 秒產 1 瓶淡水（最多 10 瓶，下雨時兩倍快）' },
-  farm: { n: '田地', i: '🌱', r: 1.8, cost: { wood: 15 }, d: '種馬鈴薯、玉米、番茄' },
+  filter: { n: '淡水過濾器', i: '🚰', r: 1.4, cost: { wood: 20, stone: 15 }, d: '每 40 秒產 1 瓶淡水（最多 10 瓶，下雨時兩倍快）' },   // 第 18 輪：不能再蓋（舊的還能用），併進水耕農場
+  farm: { n: '水耕農場', i: '🌱', r: 1.9, cost: { wood: 30, stone: 15 }, d: '田地＋淡水過濾器：每 40 秒產 1 瓶淡水（最多 10 瓶，下雨兩倍快），作物（馬鈴薯／玉米／番茄）自己長，成熟就能收成' },
   house: { n: '補給屋', i: '🏠', r: 2.6, cost: { wood: 40, stone: 20 }, d: '休息：生命回滿、情緒 +20；晚上可以睡到天亮' },
   coop: { n: '雞舍', i: '🐔', r: 2.2, cost: { wood: 30 }, animal: 'chicken', egg: 'egg', d: '養 2 隻雞：下蛋、繁殖，也可以宰來吃' },
   pond: { n: '鴨池', i: '🦆', r: 2.4, cost: { wood: 15, stone: 25 }, animal: 'duck', egg: 'duckegg', d: '養 2 隻鴨：下鴨蛋、繁殖，也可以宰來吃' },
   dock: { n: '船塢', i: '⚓', r: 2.8, cost: { wood: 60, stone: 30, metal: 20 }, d: '在這座島可以升級船隻部件、免費修船' },
 };
-D.BUILD_ORDER = ['filter', 'farm', 'house', 'coop', 'pond', 'dock'];
+D.BUILD_ORDER = ['farm', 'house', 'coop', 'pond', 'dock'];
 D.FILTER = { period: 40000, cap: 10 };
 D.ANIMAL = { eggPeriod: 60000, eggCap: 6, breed: 300000, max: 6, addCost: { wood: 10 } };
 
@@ -166,7 +166,7 @@ D.ANIMAL = { eggPeriod: 60000, eggCap: 6, breed: 300000, max: 6, addCost: { wood
 D.NODES = {
   palm: { n: '椰子樹', give: { wood: [6, 9] }, extra: [['coconut', 0.5, 1]] },
   pine: { n: '樹', give: { wood: [7, 10] } },
-  bush: { n: '草叢', give: { wood: [3, 5] }, extra: [['seed_potato', 0.12, 1], ['seed_corn', 0.08, 1], ['seed_tomato', 0.08, 1]] },
+  bush: { n: '草叢', give: { wood: [3, 5] }, extra: [['coconut', 0.12, 1]] },
   rock: { n: '石頭', give: { stone: [6, 9] }, extra: [['metal', 0.25, 2]] },
   scrap: { n: '廢鐵堆', give: { metal: [5, 8] }, extra: [['can', 0.2, 1], ['stone', 0.3, 3]] },
 };
@@ -198,8 +198,8 @@ D.SEA_POOL = { 1: [['shark', 1]], 2: [['shark', 1]], 3: [['shark', 2], ['squid',
 
 // ---------------- 釣魚 ----------------
 D.FISH = {
-  basic: [['fish', 60], ['bigfish', 22], ['can', 5], ['seed', 6], ['metal', 6], ['goldfish', 1]],
-  good: [['fish', 42], ['bigfish', 33], ['goldfish', 6], ['can', 6], ['seed', 6], ['metal', 7]],
+  basic: [['fish', 60], ['bigfish', 22], ['can', 5], ['coconut', 6], ['metal', 6], ['goldfish', 1]],
+  good: [['fish', 42], ['bigfish', 33], ['goldfish', 6], ['can', 6], ['coconut', 6], ['metal', 7]],
 };
 
 // ---------------- 生存 ----------------
@@ -244,7 +244,7 @@ D.ENDING_ALL = '（你蒐集了全部的隱藏故事：林博士的方舟，終�
 D.LORE = [
   { ruin: 'huts', t: '漁村廢墟・漁夫的日記', b: '水第一天漲到門口的時候，大家還在笑，說今年大潮比較兇。\n第三天，廟埕淹到膝蓋。第七天，我把阿嬤背上了屋頂。\n今天，屋頂也看不到了。', give: { wood: 30, can: 2 } },
   { ruin: 'store', t: '便利商店屋頂・交班筆記', b: '泡麵賣完了，冰塊賣完了，電池也賣完了。\n最後一個客人買了一張明信片，上面是馬爾地夫的海。\n他說：「總有一天要去。」我也是。', give: { metal: 25, can: 3 } },
-  { ruin: 'bell', t: '學校鐘樓・五年級的作文', b: '〈我的夢想〉\n我的夢想是去馬爾地夫，因為老師說那裡的海是透明的。\n老師還說，馬爾地夫會是第一個沉下去的國家。\n所以我要快一點長大。', give: { wood: 30, seed_corn: 2 } },
+  { ruin: 'bell', t: '學校鐘樓・五年級的作文', b: '〈我的夢想〉\n我的夢想是去馬爾地夫，因為老師說那裡的海是透明的。\n老師還說，馬爾地夫會是第一個沉下去的國家。\n所以我要快一點長大。', give: { wood: 30, corn: 2 } },
   { ruin: 'lighthouse', t: '燈塔・看守人的紀錄', b: '燈還亮著，但已經沒有船回來了。\n昨晚有一艘白色的船往北開，船頭坐著一隻戴帽子的橘貓。\n貓對著燈塔叫了一聲，像在打招呼。', give: { stone: 40, diesel: 1 } },
   { ruin: 'plane', t: '飛機殘骸・黑盒子', b: '「這裡是 MV-207，目的地馬累。塔台，請回答。」\n「……塔台沒有回應。下方全是海。」\n「機長廣播：各位旅客，我們會想辦法降落在任何還看得到的陸地上。」', give: { metal: 60 } },
   { ruin: 'weather', t: '氣象站・最後一份報告', b: '北極冰層全面崩解。海平面每月上升十幾公尺。\n預測：所有低於海拔五百公尺的陸地，將在三年內消失。\n附註：馬爾地夫平均海拔 1.5 公尺。但那邊的數據……一直在變高？', give: { metal: 40, stone: 40 } },
@@ -281,8 +281,8 @@ D.TUT = [
   { t: '看到旁邊的小島了嗎？把船開到岸邊，按「🏝 上岸」。', goal: '登上一座島', done: S => S.stats.landed >= 1, give: { wood: 20 } },
   { t: '一上岸就會自動插上你的旗子！\n插過旗的島，可以從「🗺 地圖」選好再傳送回來。旗子樣式可以點左上角的名字修改。', goal: '在島上插旗', done: S => Object.values(S.isl).some(i => i.flag), give: { stone: 15 } },
   { t: '點樹、石頭、廢鐵堆就會去採集，\n材料只有三種：🪵木頭、🪨石頭、🔩金屬。', goal: '蒐集 20 個木頭', done: S => S.stats.wood >= 20, give: { metal: 10 } },
-  { t: '按「🏗 建造」蓋一台淡水過濾器。\n選好建築後，可以直接拖曳它決定位置。', goal: '蓋淡水過濾器', done: S => S.stats.built.filter, give: { wood: 15 } },
-  { t: '再蓋一塊田，點田地種下馬鈴薯。\n作物會自己長，晚點回來收。', goal: '種下作物', done: S => S.stats.planted >= 1, give: { seed_tomato: 2 } },
+  { t: '按「🏗 建造」蓋一座水耕農場。\n它會自己產淡水、自己長作物。選好建築後，可以直接拖曳它決定位置。', goal: '蓋水耕農場', done: S => S.stats.built.farm || S.stats.built.filter, give: { wood: 15 } },
+  { t: '點水耕農場，拿淡水、收成熟的作物。\n作物收完會自己再長，晚點回來收。', goal: '在農場收成一次', done: S => S.stats.planted >= 1 || S.stats.harvested >= 1, give: { water: 3 } },
   { t: '美工刀太弱了。回船上打開「🎒 選單 → 打造」，\n做一把石矛（或更好的武器）然後裝備起來。', goal: '裝備比美工刀更強的武器', done: S => S.gear.weapon && S.gear.weapon !== 'cutter', give: { bandage: 3 } },
   { t: '上岸點怪物就會攻擊，你的狗狗也會幫忙咬！', goal: '打倒 1 隻怪物', done: S => S.stats.kills >= 1, give: { metal: 15 } },
   { t: '船上的油只夠開到這一圈的邊界。\n在這一圈的島上找「🛢 柴油桶」，或用材料在工作台做「船柴油」，\n加了油就能往下一圈前進。', goal: '開到第 2 圈', done: S => S.ring >= 2, give: { metal: 30 } },
@@ -368,7 +368,7 @@ Object.assign(D.BUILD, {
   dojo: { n: '木頭人修煉場', i: '🥋', r: 2.4, cost: { wood: 60, stone: 25 }, d: '學技能：閃身步、順劈斬、褪色者劍氣' },
   exchange: { n: '那斯達克期貨交易所', i: '📈', r: 2.6, cost: { wood: 50, stone: 50, metal: 50 }, d: '轉換材料、買賣股票期貨賺金幣（每天早上 9 點開盤）' },
 });
-D.BUILD_ORDER = ['filter', 'farm', 'house', 'coop', 'pond', 'dock', 'radar', 'dojo', 'exchange'];
+D.BUILD_ORDER = ['farm', 'house', 'coop', 'pond', 'dock', 'radar', 'dojo', 'exchange'];   // 第 18 輪：淡水過濾器併進水耕農場
 D.RADAR = { max: 5, cost: lv => ({ wood: 40 * lv, stone: 30 * lv, metal: 50 * lv }) };
 
 // ---------------- 交易所 ----------------
@@ -455,3 +455,15 @@ D.NPC_TALK = [
   ['艾路貓', '在這裡曬太陽、釣魚、摸摸狗，才是真正的人生喵～'],
 ];
 })();
+
+// ======================= 第 18 輪：伴侶、0727 =======================
+(function () {
+const D = G.D;
+D.SECRET_ALL = '0727';   // 全部人物裝備＋頭飾、船的每個部位升到最高
+// 補給屋招募伴侶：可自訂外型、穿脫裝備（用自己包包裡的裝備），能力＝主人的 70%
+D.COMP_COST = { wood: 80, stone: 60, metal: 60 };
+D.COMP_K = 0.7;          // 伴侶的生命、攻擊、防禦＝主人公式算出來的 70%
+D.COMP_REVIVE = 20;      // 倒下幾秒後在主人身邊復活
+D.COMP_NAME = '伴侶';
+})();
+
