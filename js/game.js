@@ -675,7 +675,7 @@ function pirateTick(m, B, d, dx, dz, dt, ss) {
         S.ship.hp = Math.max(0, S.ship.hp - dmg); RT.combatT = R.t; R.float(`-${dmg}`, V(S.boat.x, 3, S.boat.z), 'hurt');
         if (Wp.slow) { RT.boat.spd *= Wp.slow; hint(t('🪝 被海盜的魚叉勾住了！')); }
         if (S.ship.hp <= 0) sink();
-      }, 's_drill');
+      }, 'white');
     }
   }
   let dy = Math.atan2(-vx, -vz) - m.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.yaw += Math.max(-dt * 1.5, Math.min(dt * 1.5, dy));
@@ -704,7 +704,11 @@ function weaponsTick(dt) {
     bt.cds[k] = W2.cd; RT.combatT = R.t;
     const from = new T.Vector3(); (mt || MD.boat.g).getWorldPosition(from); from.y += 0.6;
     const to = V(tg.x, (tg.parts.g.position.y || 0) + 1, tg.z), target = tg, dmg = W2.dmg[lv];
-    R.shot(from, to, k, () => { if (target.hp > 0 && RT.sea.includes(target)) hurtSea(target, dmg); R.burst(to, k === 'harpoon' ? '#c8ccd2' : '#ff9a3a', k === 'missile' ? 16 : 6, k === 'missile' ? 9 : 5); }, ['s_swarm', 's_swarm', 's_swarm', 's_bio', 's_drill', 's_chick'][lv]);   // 第 18 輪：飛彈造型跟著等級
+    const boom = (d, big) => () => { if (target.hp > 0 && RT.sea.includes(target)) hurtSea(target, d); R.burst(to, k === 'harpoon' ? '#c8ccd2' : '#ff9a3a', big ? 16 : 6, big ? 9 : 5); };
+    if (k === 'missile') {   // 第 19 輪：連續發射 4 顆（只是動畫，每顆傷害 ÷4，總傷害不變）
+      const d4 = Math.max(1, Math.round(dmg / 4));
+      for (let i = 0; i < 4; i++) setTimeout(() => { const f2 = from.clone(); f2.x += (i - 1.5) * 0.25; R.shot(f2, to.clone().add(V((i - 1.5) * 0.6, 0, (i % 2 - 0.5) * 0.6)), k, boom(d4, i === 3), 'white'); }, i * 140);
+    } else R.shot(from, to, k, boom(dmg, false));
   }
 }
 function bossLoot(B, p) {

@@ -289,7 +289,7 @@ R.rainbow = function (a) {
 };
 // 投射物：從 a 飛到 b，到了呼叫 hit
 // 第 18 輪：飛彈改用「星際貨運」的飛彈造型（蜂群／生化／鑽地／炸雞），彈道先垂直升空、再斜斜俯衝打目標，尾巴有煙
-const MIS_TEX = {}, MIS_TRAIL = { s_bio: '#7cff4f', s_drill: '#ff9a3c', s_chick: '#ffd23f', s_swarm: '#dfe6ee' };
+const MIS_TEX = {}, MIS_TRAIL = { s_bio: '#7cff4f', s_drill: '#ff9a3c', s_chick: '#ffd23f', s_swarm: '#dfe6ee', white: '#f2f2f2' };
 function misTex(id) {
   if (MIS_TEX[id]) return MIS_TEX[id];
   const cv = document.createElement('canvas'); cv.width = 48; cv.height = 24; const c = cv.getContext('2d'); c.translate(24, 12); c.scale(2.6, 2.6);
@@ -297,14 +297,14 @@ function misTex(id) {
   if (id === 's_bio') { F('#05080a', -6, -2.5, 13, 5); F('#d6ffb8', -5, -1.5, 9, 3); F('#ff3b3b', -2, -1.5, 2, 3); F('#7cff4f', 4, -1.5, 3, 3); F('#3c8a2a', -6, -3.5, 3, 2); F('#3c8a2a', -6, 1.5, 3, 2); }
   else if (id === 's_drill') { F('#05080a', -7, -3, 13, 6); F('#8f9aa6', -6, -2, 8, 4); F('#ff9a3c', -6, -2, 2, 4); c.fillStyle = '#c9d2db'; c.beginPath(); c.moveTo(2, -3); c.lineTo(9, 0); c.lineTo(2, 3); c.fill(); F('#3b3f48', 4, -1, 1, 2); F('#55606c', -7, -4, 3, 2); F('#55606c', -7, 2, 3, 2); }
   else if (id === 's_chick') { F('#f4f0e6', -7, -1, 5, 2); F('#f4f0e6', -8, -2, 2, 1.5); F('#f4f0e6', -8, 0.5, 2, 1.5); c.fillStyle = '#05080a'; c.beginPath(); c.ellipse(1, 0, 5.5, 3.6, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#c8792a'; c.beginPath(); c.ellipse(1, 0, 4.6, 2.8, 0, 0, Math.PI * 2); c.fill(); F('#f0b25a', -1, -2, 4, 1); }
-  else { F('#05080a', -5, -2, 11, 4); F('#dfe6ee', -4, -1.2, 8, 2.4); F('#ff3b3b', 3, -1.2, 3, 2.4); F('#8f9aa6', -5, -3, 3, 1.5); F('#8f9aa6', -5, 1.5, 3, 1.5); }
+  else { F('#05080a', -6.5, -2.5, 14, 5); F('#f4f6f8', -5.5, -1.6, 9, 3.2); F('#c8ccd2', -5.5, 0.6, 9, 1); F('#e8202a', 3.5, -1.6, 3.5, 3.2); F('#ff5a5a', 3.5, -1.6, 2, 1); F('#05080a', 7, -0.8, 1, 1.6); F('#c8ccd2', -6.5, -3.5, 3, 1.5); F('#c8ccd2', -6.5, 2, 3, 1.5); }   // 第 19 輪：白色彈身＋紅色彈頭
   const tx = new T.CanvasTexture(cv); tx.magFilter = T.NearestFilter; tx.minFilter = T.NearestFilter; tx.generateMipmaps = false; tx.colorSpace = T.SRGBColorSpace;
   return (MIS_TEX[id] = tx);
 }
 const pA = new T.Vector3(), pB = new T.Vector3();
 function missileShot(a, b, mis, hit) {
-  const id = mis || 's_swarm', spr = new T.Sprite(new T.SpriteMaterial({ map: misTex(id), transparent: true, depthWrite: false }));
-  spr.scale.set(2.0, 1.0, 1); spr.position.copy(a); R.scene.add(spr);
+  const id = mis || 'white', spr = new T.Sprite(new T.SpriteMaterial({ map: misTex(id), transparent: true, alphaTest: 0.5, depthWrite: true, fog: false }));   // 第 19 輪：alphaTest＋不吃霧＋畫在最上層，修正飛彈變透明
+  spr.renderOrder = 20; spr.scale.set(2.2, 1.1, 1); spr.position.copy(a); R.scene.add(spr);
   const dist = a.distanceTo(b), H = 6 + dist * 0.18, apex = new T.Vector3(a.x + (b.x - a.x) * 0.06, a.y + H, a.z + (b.z - a.z) * 0.06);
   const dur = 0.5 + dist / 34, at = q => {   // 前 30% 垂直升空，之後斜斜俯衝
     if (q < 0.3) { const u = q / 0.3, e = 1 - (1 - u) * (1 - u); return new T.Vector3(a.x + (apex.x - a.x) * e, a.y + (apex.y - a.y) * e, a.z + (apex.z - a.z) * e); }
@@ -318,7 +318,7 @@ function missileShot(a, b, mis, hit) {
     puffT -= dt;
     if (puffT <= 0) { puffT = 0.035; const pf = new T.Sprite(new T.SpriteMaterial({ color: MIS_TRAIL[id] || '#dfe6ee', transparent: true, opacity: 0.6, depthWrite: false })); pf.scale.setScalar(0.45); pf.position.copy(q); R.scene.add(pf);
       R.fx.push({ o: pf, t: 0.5, upd: (d2, g) => { pf.material.opacity = Math.max(0, g.t / 0.5) * 0.6; pf.scale.setScalar(0.45 + (0.5 - g.t) * 1.2); if (g.t <= d2) pf.material.dispose(); } }); }
-    if (k >= 1 && !f.done) { f.done = true; f.t = 0; spr.material.dispose(); if (hit) hit(); }
+    if (k >= 1 && !f.done) { f.done = true; f.t = 0; spr.visible = false; setTimeout(() => spr.material.dispose(), 500); if (hit) hit(); }
   } });
 }
 // 投射物：從 a 飛到 b，到了呼叫 hit（mis＝飛彈造型，只有 missile 用）
