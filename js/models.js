@@ -265,24 +265,29 @@ M.pixelTextures = function (id) {
 const monsterTextures = new Map();
 function monsterFrames(type) {
   if (monsterTextures.has(type)) return monsterTextures.get(type);
-  const spec = G.MONSTER_SHEETS[type];
-  // 不在圖片載入完成前 clone Texture；clone 會留下空的 image，導致怪物透明。
-  // 每格使用自己的 Texture，瀏覽器仍會快取並共用同一張來源圖。
-  const frames = Array.from({ length: 8 }, (_, i) => {
-    const tex = new T.TextureLoader().load(spec.src);
-    tex.magFilter = tex.minFilter = T.NearestFilter;
-    tex.generateMipmaps = false; tex.colorSpace = T.SRGBColorSpace;
-    tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
-    tex.repeat.set(1 / 8, 1); tex.offset.set(i / 8, 0);
-    return tex;
-  });
+  const frames = [], image = new Image(), count = 8;
   monsterTextures.set(type, frames);
+  image.onload = () => {
+    if (!image.naturalWidth || image.naturalWidth % count || !image.naturalHeight) return;
+    const w = image.naturalWidth / count, h = image.naturalHeight;
+    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+    for (let i = 0; i < count; i++) {
+      const cell = canvas.cloneNode(), ctx = cell.getContext('2d');
+      if (!ctx) { frames.splice(0).forEach(tex => tex.dispose()); return; }
+      ctx.drawImage(image, i * w, 0, w, h, 0, 0, w, h);
+      const tex = new T.CanvasTexture(cell);
+      tex.magFilter = tex.minFilter = T.NearestFilter;
+      tex.generateMipmaps = false; tex.colorSpace = T.SRGBColorSpace;
+      frames.push(tex);
+    }
+  };
+  image.src = G.MONSTER_SHEETS[type].src;
   return frames;
 }
 function monsterSprite(parts, type) {
   const spec = G.MONSTER_SHEETS[type], textures = monsterFrames(type);
-  const sprite = new T.Sprite(new T.SpriteMaterial({ map: textures[0], alphaTest: 0.08, transparent: true }));
-  sprite.position.y = spec.y; sprite.scale.set(spec.w, spec.h, 1);
+  const sprite = new T.Sprite(new T.SpriteMaterial({ alphaTest: 0.35 }));
+  sprite.position.y = spec.y; sprite.scale.set(spec.w, spec.h, 1); sprite.visible = false;
   parts.g.add(sprite);
   parts.pixelMonster = { sprite, textures, y: spec.y, sea: !!spec.sea, strikeAt: -Infinity };
   parts.spriteTop = spec.y + spec.h / 2;
@@ -317,7 +322,7 @@ M.mon = function (type, lv) {
     return parts;
   }
   if (D.BOSS_ART[type]) { bossSprite(parts, type); return parts; }
-  if (G.MONSTER_SHEETS && G.MONSTER_SHEETS[type]) { monsterSprite(parts, type); return parts; }
+
   if (type === 'crab') {
     const c = lv >= 3 ? '#8a2a4a' : '#c8432b';
     box(body, 1.1, 0.42, 0.8, c, 0, 0.45, 0);
@@ -371,6 +376,7 @@ M.mon = function (type, lv) {
   const B = (D.MON[type] || D.SEA[type] || {});
   const sc = B.boss ? (B.scale || 1) : type === 'shark' || type === 'squid' || type === 'serpent' ? 1 : 1 + (lv - 1) * 0.08;
   body.scale.setScalar(sc);
+  if (G.MONSTER_SHEETS?.[type]) monsterSprite(parts, type);
   return parts;
 };
 // 第 3 輪新怪物／BOSS（方塊拼）
@@ -487,17 +493,26 @@ M.bossStrike = function (parts) {
   const mon = parts.pixelMonster;
   if (mon) {
     mon.strikeAt = G.R.t;
-    mon.sprite.material.map = mon.textures[4];
+    if (mon.textures.length) setMonsterFrame(parts, 4);
   }
 };
+function setMonsterFrame(parts, frame) {
+  const { sprite, textures } = parts.pixelMonster;
+  if (!sprite.visible) {
+    sprite.material.map = textures[frame];
+    sprite.material.needsUpdate = true;
+    sprite.visible = true;
+    parts.body.visible = false;
+  } else sprite.material.map = textures[frame];
+}
 M.animMon = function (p, type, t, moving, atk, windup = false) {
-  if (p.pixelMonster) {
+  if (p.pixelMonster?.textures.length === 8) {
     const mon = p.pixelMonster, since = G.R.t - mon.strikeAt;
     let frame;
     if (since >= 0 && since < 0.44) frame = 4 + Math.min(3, Math.floor(since / 0.11));
     else if (windup) frame = 4;
     else frame = moving ? Math.floor(t * (mon.sea ? 5 : 8)) % 4 : 0;
-    mon.sprite.material.map = mon.textures[frame];
+    setMonsterFrame(p, frame);
     mon.sprite.position.y = mon.y + Math.sin(t * (mon.sea ? 2.8 : 7)) * (mon.sea ? 0.12 : moving ? 0.06 : 0.025);
     return;
   }
