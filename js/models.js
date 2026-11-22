@@ -265,7 +265,7 @@ M.pixelTextures = function (id) {
 const monsterTextures = new Map();
 function monsterFrames(type) {
   if (monsterTextures.has(type)) return monsterTextures.get(type);
-  const frames = [], image = new Image(), count = 8;
+  const frames = [], image = new Image(), count = 4;
   monsterTextures.set(type, frames);
   image.onload = () => {
     if (!image.naturalWidth || image.naturalWidth % count || !image.naturalHeight) return;
@@ -289,7 +289,7 @@ function monsterSprite(parts, type) {
   const sprite = new T.Sprite(new T.SpriteMaterial({ alphaTest: 0.35 }));
   sprite.position.y = spec.y; sprite.scale.set(spec.w, spec.h, 1); sprite.visible = false;
   parts.g.add(sprite);
-  parts.pixelMonster = { sprite, textures, y: spec.y, sea: !!spec.sea, strikeAt: -Infinity };
+  parts.pixelMonster = { sprite, textures, spec, y: spec.y, sea: !!spec.sea, strikeAt: -Infinity };
   parts.spriteTop = spec.y + spec.h / 2;
 }
 function bossSprite(parts, type) {
@@ -493,12 +493,17 @@ M.bossStrike = function (parts) {
   const mon = parts.pixelMonster;
   if (mon) {
     mon.strikeAt = G.R.t;
-    if (mon.textures.length) setMonsterFrame(parts, 4);
+    if (mon.textures.length) setMonsterFrame(parts, 3);
   }
 };
 function setMonsterFrame(parts, frame) {
-  const { sprite, textures } = parts.pixelMonster;
+  const mon = parts.pixelMonster, { sprite, textures, spec } = mon;
   if (!sprite.visible) {
+    const { width, height } = textures[frame].image;
+    const h = Math.min(spec.h, spec.w * height / width);
+    sprite.scale.set(h * width / height, h, 1);
+    if (!mon.sea) mon.y = spec.y - (spec.h - h) / 2;
+    sprite.position.y = mon.y;
     sprite.material.map = textures[frame];
     sprite.material.needsUpdate = true;
     sprite.visible = true;
@@ -506,12 +511,12 @@ function setMonsterFrame(parts, frame) {
   } else sprite.material.map = textures[frame];
 }
 M.animMon = function (p, type, t, moving, atk, windup = false) {
-  if (p.pixelMonster?.textures.length === 8) {
+  if (p.pixelMonster?.textures.length === 4) {
     const mon = p.pixelMonster, since = G.R.t - mon.strikeAt;
     let frame;
-    if (since >= 0 && since < 0.44) frame = 4 + Math.min(3, Math.floor(since / 0.11));
-    else if (windup) frame = 4;
-    else frame = moving ? Math.floor(t * (mon.sea ? 5 : 8)) % 4 : 0;
+    if (since >= 0 && since < 0.22) frame = 3;
+    else if ((since >= 0 && since < 0.38) || windup) frame = 2;
+    else frame = moving ? Math.floor(t * (mon.sea ? 5 : 8)) % 2 : 0;
     setMonsterFrame(p, frame);
     mon.sprite.position.y = mon.y + Math.sin(t * (mon.sea ? 2.8 : 7)) * (mon.sea ? 0.12 : moving ? 0.06 : 0.025);
     return;
