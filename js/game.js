@@ -711,9 +711,13 @@ function weaponsTick(dt) {
     if (!tg) { let best = 1e9; RT.sea.forEach(m => { const d = Math.hypot(m.x - b.x, m.z - b.z); if (inR(m) && d < best) { best = d; tg = m; } }); }
     const mt = MD.boat && MD.boat.mounts[k];
     if (mt && tg) mt.rotation.y = Math.atan2(-(tg.x - b.x), -(tg.z - b.z)) - b.yaw;
+    const rotor = mt?.userData.rotor;
+    if (rotor && tg) rotor.rotation.z += dt * 11;
     if (!tg || bt.cds[k] > 0) continue;
     bt.cds[k] = W2.cd; RT.combatT = R.t;
-    const from = new T.Vector3(); (mt || MD.boat.g).getWorldPosition(from); from.y += 0.6;
+    const from = new T.Vector3(), muzzle = mt?.userData.muzzle;
+    if (muzzle) mt.localToWorld(from.copy(muzzle));
+    else { (mt || MD.boat.g).getWorldPosition(from); from.y += 0.6; }
     const to = V(tg.x, (tg.parts.g.position.y || 0) + 1, tg.z), target = tg, dmg = W2.dmg[lv];
     const boom = (d, big) => () => { if (target.hp > 0 && RT.sea.includes(target)) hurtSea(target, d); R.burst(to, k === 'harpoon' ? '#c8ccd2' : '#ff9a3a', big ? 16 : 6, big ? 9 : 5); };
     if (k === 'missile2') {

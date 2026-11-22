@@ -145,6 +145,14 @@ M.boat = function (ship) {
   if (bs === 3) { box(bow, 0.7, 0.7, 0.6, '#ece6d8', 0, 0.4, -0.2); for (const s of [-1, 1]) box(bow, 0.18, 0.18, 0.05, '#111', s * 0.16, 0.48, -0.51); box(bow, 0.4, 0.15, 0.05, '#111', 0, 0.18, -0.51); add(bow, sgeo(0.08), glow(B.glow), 0.16, 0.48, -0.53); }
   if (bs === 4) { const c = add(bow, cache('octa', () => new T.OctahedronGeometry(0.5, 0)), glow(B.glow), 0, 0.5, -0.4); c.scale.set(0.8, 1.2, 0.8); add(bow, sgeo(0.12), glow('#ffffff'), 0, 1.3, -0.4); }
   if (L.bow >= 3) for (const s of [-1, 1]) box(g, 0.06, 0.3, 1.1, B.metal, s * (W(-4.2) + 0.03), 0.45, -4.2).rotation.y = s * 0.5;
+  for (const side of [-1, 1]) {
+    const shoulder = side * (W(-4.65) + 0.12);
+    landmarkBeam(g, [shoulder, 0.69, -4.64], [side * 0.12, tipY - 0.08, HULL.bow - 0.2], 0.16, B.trim);
+    landmarkBeam(g, [shoulder, 0.49, -4.64], [side * 0.14, tipY - 0.33, HULL.bow - 0.25], 0.17, B.metal);
+    box(bow, 0.07, 0.22, 0.64, B.accent, side * 0.26, 0.25, 0.4).rotation.y = side * 0.32;
+    for (const z of [0.24, 0.46, 0.68]) add(bow, sgeo(0.046), B.trim, side * 0.29, 0.26, z);
+  }
+  cyl(bow, 0.08, 0.13, 0.55, B.metal, 0, 0.54, -0.65, 8).rotation.x = Math.PI / 2;
   // 引擎（船尾）
   const E = sty('engine'), es = K.engine || 0, eng = new T.Group(); eng.position.set(0, HULL.qd[2], 3.85); g.add(eng);
   const twin = L.engine >= 4;
@@ -220,15 +228,53 @@ M.boat = function (ship) {
   const W1 = sty('cannon');
   if (L.cannon > 0) {
     const t = new T.Group(); t.position.set(0, HULL.fc[2] + 0.04, -4.15); g.add(t); mounts.cannon = t;
-    cyl(t, 0.4, 0.5, 0.3, W1.metal, 0, 0.15, 0);
-    (L.cannon >= 3 ? [-0.18, 0.18] : [0]).forEach(x => { const br = cyl(t, 0.13, 0.17, 1.6, (K.cannon || 0) === 2 ? W1.cabin : '#1d2127', x, 0.45, -0.6); br.rotation.x = Math.PI / 2; });
-    box(t, 0.5, 0.12, 0.3, W1.accent, 0, 0.32, 0.25);
+    const twin = L.cannon >= 3, width = twin ? 0.83 : 0.61;
+    const steel = W1.metal, barrel = (K.cannon || 0) === 2 ? W1.cabin : '#39454d';
+    cyl(t, 0.42, 0.51, 0.17, steel, 0, 0.1, 0, 12);
+    cyl(t, 0.36, 0.42, 0.19, W1.hull, 0, 0.25, 0, 12);
+    box(t, width, 0.28, 0.78, W1.hull, 0, 0.43, 0.18);
+    box(t, width * 0.94, 0.065, 0.66, W1.accent, 0, 0.59, 0.2);
+    for (const side of [-1, 1]) {
+      cyl(t, 0.113, 0.113, 0.065, steel, side * width / 2, 0.45, 0.12, 10).rotation.z = Math.PI / 2;
+      for (const z of [-0.08, 0.07, 0.22]) box(t, 0.05, 0.035, 0.065, W1.trim, side * width * 0.39, 0.634, z);
+    }
+    for (const x of twin ? [-0.22, 0.22] : [0]) {
+      cyl(t, 0.125, 0.17, 1.58, barrel, x, 0.46, -0.69, 12).rotation.x = -Math.PI / 2;
+      for (const [z, r, depth] of [[-0.15, 0.195, 0.24], [-0.77, 0.149, 0.12], [-1.46, 0.178, 0.15]]) {
+        cyl(t, r, r, depth, steel, x, 0.46, z, 12).rotation.x = Math.PI / 2;
+      }
+      cyl(t, 0.093, 0.093, 0.014, '#131b20', x, 0.46, -1.542, 12).rotation.x = Math.PI / 2;
+    }
+    t.userData.muzzle = new T.Vector3(twin ? -0.22 : 0, 0.46, -1.55);
   }
   const W2 = sty('harpoon');
   if (L.harpoon > 0) {
     const t = new T.Group(); t.position.set(1.2, 0.95, -1.4); g.add(t); mounts.harpoon = t;
-    box(t, 0.3, 0.3, 0.9, W2.hull, 0, 0.2, 0); box(t, 0.36, 0.08, 0.3, W2.accent, 0, 0.38, 0.2);
-    box(t, 0.05, 0.05, 1.4, '#c8ccd2', 0, 0.38, -0.5); add(t, cgeo(0, 0.08, 0.25, 4), W2.metal, 0, 0.38, -1.3).rotation.x = -Math.PI / 2;
+    cyl(t, 0.23, 0.32, 0.15, W2.metal, 0, 0.1, 0, 10);
+    box(t, 0.39, 0.22, 0.66, W2.hull, 0, 0.26, 0.08);
+    if (L.harpoon === D.SHIP.harpoon.max) {
+      const rotor = new T.Group(); rotor.position.set(0, 0.43, -0.14); t.add(rotor);
+      t.userData.rotor = rotor;
+      cyl(t, 0.26, 0.29, 0.53, W2.metal, 0, 0.43, 0.14, 10).rotation.x = Math.PI / 2;
+      box(t, 0.23, 0.23, 0.46, W2.accent, 0.27, 0.3, 0.16);
+      for (const z of [-0.14, -0.82]) cyl(rotor, 0.235, 0.235, 0.08, W2.metal, 0, 0, z, 12).rotation.x = Math.PI / 2;
+      for (let i = 0; i < 6; i++) {
+        const angle = i * Math.PI / 3, x = Math.cos(angle) * 0.166, y = Math.sin(angle) * 0.166;
+        cyl(rotor, 0.052, 0.062, 1.07, '#58636a', x, y, -0.52, 8).rotation.x = Math.PI / 2;
+        cyl(rotor, 0.068, 0.068, 0.12, W2.trim, x, y, -1.02, 8).rotation.x = Math.PI / 2;
+        cyl(rotor, 0.041, 0.041, 0.018, '#172026', x, y, -1.09, 8).rotation.x = Math.PI / 2;
+      }
+      t.userData.muzzle = new T.Vector3(0, 0.43, -1.26);
+    } else {
+      for (const side of [-1, 1]) {
+        box(t, 0.09, 0.092, 1.37, W2.metal, side * 0.13, 0.38, -0.43);
+        cyl(t, 0.136, 0.136, 0.075, W2.accent, side * 0.215, 0.24, 0.15, 10).rotation.z = Math.PI / 2;
+      }
+      box(t, 0.30, 0.065, 0.39, W2.accent, 0, 0.41, 0.22);
+      box(t, 0.047, 0.047, 1.43, '#ceb85a', 0, 0.46, -0.43);
+      cyl(t, 0, 0.088, 0.28, '#edcf62', 0, 0.46, -1.22, 4).rotation.x = -Math.PI / 2;
+      t.userData.muzzle = new T.Vector3(0, 0.46, -1.37);
+    }
   }
   const W3 = sty('missile');
   if (L.missile > 0) {
@@ -876,6 +922,298 @@ M.flagTexture = function (st) {
 M.flagURL = function (st, w = 128) { const c = document.createElement('canvas'); c.width = w; c.height = w * 40 / 64; M.drawFlag(c.getContext('2d'), st, c.width, c.height); return c.toDataURL(); };
 
 // ---------------- 第 4 輪：沉沒的地標（只露出上半部）----------------
+function landmarkTower(g, x, z, w, h, stone, roof, base = 0) {
+  box(g, w, h, w, stone, x, base + h / 2, z);
+  box(g, w * 1.12, 0.54, w * 1.12, stone, x, base + h, z);
+  box(g, w * 0.29, h * 0.29, 0.16, '#343e42', x, base + h * 0.72, z + w / 2);
+  cyl(g, 0, w * 0.8, w * 1.45, roof, x, base + h + w * 0.73, z, 4).rotation.y = Math.PI / 4;
+}
+function landmarkRoof(g, w, d, h, x, y, z, color) {
+  const pivot = new T.Group();
+  pivot.position.set(x, y, z);
+  pivot.scale.set(w / Math.SQRT2, h, d / Math.SQRT2);
+  g.add(pivot);
+  cyl(pivot, 0.38, 1, 1, color, 0, 0.5, 0, 4).rotation.y = Math.PI / 4;
+  box(g, w * 1.04, 0.4, d * 1.04, color, x, y, z);
+}
+function landmarkBeam(g, a, b, thickness, color) {
+  const start = new T.Vector3(...a), end = new T.Vector3(...b);
+  const axis = end.clone().sub(start), mid = start.addScaledVector(axis, 0.5);
+  const beam = box(g, thickness, axis.length(), thickness, color, ...mid.toArray());
+  beam.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize());
+}
+function landmarkDome(g, x, y, z, r, height, color) {
+  const geo = cache('landmarkDome', () => new T.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2));
+  add(g, geo, color, x, y, z).scale.set(r, height, r);
+}
+function landmarkCross(g, x, y, z, color) {
+  box(g, 0.32, 2.6, 0.32, color, x, y + 1.3, z);
+  box(g, 1.46, 0.32, 0.32, color, x, y + 1.65, z);
+}
+const landmarkModels = {
+  giza(g) {
+    for (const [x, z, size] of [[-8, -4, 24], [10, 3, 17], [0, 13, 9]]) {
+      for (const [level, color] of ['#ae8a59', '#bd9a68', '#ceb07b', '#dfc28d'].entries()) {
+        const radius = size * (1 - level / 4) / Math.SQRT2;
+        cyl(g, radius - size / 4 / Math.SQRT2, radius, size * 0.17, color, x, -1 + size * 0.17 * (level + 0.5), z, 4).rotation.y = Math.PI / 4;
+      }
+    }
+  },
+  burj(g) {
+    box(g, 20, 2, 14, '#9c9487', 0, -1, 0);
+    for (let i = 0; i < 15; i++) {
+      const width = 13 - i * 0.7;
+      box(g, width, 1.56, 5.2 - i * 0.2, i % 2 ? '#6cabb9' : '#487787', (13 - width) / 2, i * 1.56, 0);
+      box(g, width, 0.14, 0.22, '#e1e9df', (13 - width) / 2, i * 1.56 + 0.7, 2.66 - i * 0.1);
+    }
+    landmarkBeam(g, [6.5, 0, 0], [6.5, 26, 0], 0.92, '#e9e9dc');
+    landmarkBeam(g, [-6.8, 0, 0], [-3, 15, 0], 0.65, '#e9e9dc');
+    landmarkBeam(g, [-3, 15, 0], [6.5, 26, 0], 0.65, '#e9e9dc');
+    cyl(g, 3.1, 2.65, 0.48, '#748c70', 8.6, 19, 1, 12);
+  },
+  kyoto(g) {
+    box(g, 17, 2, 13, '#6e7260', 0, -1, -3);
+    for (const x of [-7, -3.5, 0, 3.5, 7]) for (const z of [2, 6, 10]) {
+      box(g, 0.6, 8, 0.6, '#654232', x, 0, z);
+      box(g, 0.43, 0.44, 4.4, '#895c3c', x, 1.6, z - 2);
+    }
+    box(g, 17, 0.7, 18, '#996c48', 0, 4, 2);
+    box(g, 13, 5, 9, '#b18b62', 0, 6.7, -2);
+    for (const x of [-5, -2.5, 0, 2.5, 5]) box(g, 0.55, 5, 0.34, '#62412f', x, 6.7, 2.62);
+    landmarkRoof(g, 17, 12, 3.6, 0, 9.2, -2, '#424945');
+  },
+  grand(g) {
+    box(g, 35, 3.4, 19, '#a48662', 0, 0, 0);
+    for (const [y, w] of [[4, 33], [8, 27], [12, 20]]) {
+      box(g, w, 3.9, w * 0.52, '#a64435', 0, y, 0);
+      for (let x = -w / 2 + 1.8; x < w / 2; x += 3.2) box(g, 1.48, 1.83, 0.11, '#e5bd76', x, y, w * 0.26 + 0.04);
+      landmarkRoof(g, w + 3, w * 0.55 + 2, y === 12 ? 3.5 : 1.2, 0, y + 1.95, 0, '#c79a37');
+    }
+  },
+  tokyo(g) {
+    const levels = [[-2, 6.8], [7, 4.6], [14, 2.8], [20, 1.25], [28, 0.38]];
+    for (let i = 1; i < levels.length; i++) {
+      const [y, w] = levels[i], [lowY, lowW] = levels[i - 1];
+      const color = i % 2 ? '#c84232' : '#e8e2d3';
+      for (const s of [-1, 1]) {
+        landmarkBeam(g, [s * lowW, lowY, lowW], [s * w, y, w], 0.64, color);
+        landmarkBeam(g, [s * lowW, lowY, -lowW], [s * w, y, -w], 0.64, color);
+        landmarkBeam(g, [s * lowW, lowY, lowW], [s * w, y, -w], 0.25, color);
+      }
+      landmarkBeam(g, [-lowW, lowY, lowW], [w, y, w], 0.25, color);
+      box(g, w * 2.35, i === 2 ? 1.2 : 0.38, w * 2.35, color, 0, y, 0);
+    }
+    cyl(g, 0.14, 0.26, 5, '#c84232', 0, 30.5, 0, 6);
+  },
+  wall(g) {
+    const points = [[-33, -1, -9], [-17, 2, 3], [0, 5, 0], [15, 3, -8], [32, 1, 1]];
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      landmarkBeam(g, a, b, 3.9, '#a59b86');
+      for (let k = 1; k < 8; k++) {
+        const t = k / 8;
+        box(g, 1, 0.7, 4.1, '#c0b29b', a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 2, a[2] + (b[2] - a[2]) * t);
+      }
+    }
+    for (const [x, y, z] of points) {
+      box(g, 5.8, 6, 5.8, '#b2a48a', x, y + 1, z);
+      for (const dx of [-2, 2]) for (const dz of [-2, 2]) box(g, 1.35, 0.9, 1.35, '#c3b69b', x + dx, y + 4.4, z + dz);
+    }
+  },
+  angkor(g) {
+    for (let i = 0; i < 4; i++) box(g, 42 - i * 7, 1.2, 33 - i * 6, i % 2 ? '#a99b7c' : '#827b61', 0, i * 1.2 - 1, 0);
+    for (const [x, z, size] of [[0, 0, 1.28], [-10, -7, 0.83], [10, -7, 0.83], [-10, 7, 0.83], [10, 7, 0.83]]) {
+      box(g, size * 6.4, size * 4.2, size * 6.4, '#827963', x, 3 + size * 2.1, z);
+      for (let i = 0; i < 6; i++) cyl(g, (3.25 - i * 0.51) * size, (3.55 - i * 0.51) * size, 2.05 * size, i % 2 ? '#988b6d' : '#a59877', x, 3 + size * (5 + i * 1.9), z, 8);
+    }
+  },
+  rome(g) {
+    const a = 20, b = 14;
+    const columns = 24;
+    for (let i = 0; i < columns; i++) {
+      const angle = i * Math.PI * 2 / columns;
+      const next = (i + 1) * Math.PI * 2 / columns;
+      const levels = i < 9 ? 4 : 2;
+      const x = a * Math.cos(angle), z = b * Math.sin(angle);
+      const xx = a * Math.cos(next), zz = b * Math.sin(next);
+      box(g, 1.45, levels * 3.2, 1.45, '#b49b79', x, levels * 1.6 - 1, z);
+      for (let level = 0; level < levels; level++) {
+        const y = level * 3.2 + 1.8;
+        landmarkBeam(g, [x, y, z], [xx, y, zz], 0.86, '#cab696');
+        box(g, 1.45, 0.5, 1.45, '#ddc7a6', x, y - 0.63, z);
+      }
+    }
+    cyl(g, 1, 1, 1.5, '#a28c71', 0, -1.6, 0, 24).scale.set(a, 1, b);
+  },
+  forbidden(g) {
+    box(g, 46, 2, 36, '#9b8167', 0, -1, 0);
+    for (const side of [-1, 1]) {
+      box(g, 44, 4.2, 1, '#8d4238', 0, 1.8, side * 16);
+      box(g, 1, 4.2, 32, '#8d4238', side * 21.5, 1.8, 0);
+      for (const z of [-15, 15]) {
+        box(g, 4.8, 5.4, 4.8, '#a05140', side * 20.8, 3.15, z);
+        landmarkRoof(g, 6, 6, 1.6, side * 20.8, 5.8, z, '#be943b');
+      }
+    }
+    for (const [z, w, y] of [[-7, 25, 5], [7, 17, 3.7]]) {
+      box(g, w, y, 8, '#aa483b', 0, y / 2, z);
+      for (let x = -w / 2 + 2; x < w / 2; x += 3.2) box(g, 0.42, y, 0.38, '#d9794d', x, y / 2, z + 4.15);
+      landmarkRoof(g, w + 3, 10, 2.8, 0, y, z, '#ce9c35');
+    }
+  },
+  taj(g) {
+    const ivory = '#e0d9c4';
+    box(g, 39, 2, 31, '#c1b6a4', 0, -1, 0);
+    box(g, 20, 10, 16, ivory, 0, 5, 0);
+    for (const x of [-6.2, 0, 6.2]) {
+      box(g, 2, 4.7, 0.19, '#8c9698', x, 3, 8.06);
+      landmarkDome(g, x, 5.3, 7.97, 1, 1.65, '#8c9698');
+    }
+    cyl(g, 5.5, 5.5, 2.4, ivory, 0, 11.2, 0, 12);
+    landmarkDome(g, 0, 12.4, 0, 6.3, 8.8, ivory);
+    cyl(g, 0, 0.33, 2.5, '#ad9c6e', 0, 22.2, 0, 6);
+    for (const x of [-17, 17]) for (const z of [-12.5, 12.5]) {
+      cyl(g, 0.9, 1.2, 13.5, ivory, x, 6.7, z, 10);
+      for (const y of [4.5, 8.7, 13]) cyl(g, 1.42, 1.3, 0.4, '#beb39e', x, y, z, 10);
+      landmarkDome(g, x, 14, z, 1.25, 1.7, ivory);
+    }
+  },
+  aztec(g) {
+    for (let i = 0; i < 8; i++) {
+      box(g, 34 - i * 2.9, 1.5, 30 - i * 2.55, i % 2 ? '#9c896f' : '#b09f7f', 0, i * 1.48 - 0.4, 0);
+      box(g, 7, 0.48, 1.34, '#d1bc92', 0, i * 1.48 + 0.2, 16 - i * 1.48);
+    }
+    for (const x of [-3.6, 3.6]) {
+      box(g, 5.5, 4, 5.2, '#a76a53', x, 12.7, 0);
+      box(g, 6.2, 0.7, 6, '#c6aa83', x, 15, 0);
+      box(g, 1.6, 2.6, 0.22, '#493b35', x, 12.4, 2.68);
+    }
+  },
+  ckm(g) {
+    for (let i = 0; i < 6; i++) box(g, 29 - i * 1.7, 0.82, 27 - i * 1.8, '#c9c9bd', 0, i * 0.78 - 0.9, -i * 0.35);
+    box(g, 19, 7.6, 17, '#e0dfd3', 0, 7, -2);
+    box(g, 6.4, 5.3, 0.3, '#545c61', 0, 5.9, 6.58);
+    for (const x of [-4.3, 4.3]) box(g, 0.8, 6.3, 0.9, '#f0eddf', x, 6.7, 6.6);
+    cyl(g, 3.2, 14.1, 4.5, '#354963', 0, 13, -2, 8).rotation.y = Math.PI / 8;
+    cyl(g, 0, 3.5, 2.6, '#495f79', 0, 16.35, -2, 8);
+    cyl(g, 0.19, 0.49, 0.9, '#cab677', 0, 18, -2, 8);
+  },
+  taichung(g) {
+    box(g, 31, 13, 19, '#c4c5b8', 0, 5.2, 0);
+    box(g, 30.6, 0.6, 19.4, '#e0dfd1', 0, 11.8, 0);
+    for (const [x, y, w, h] of [[-9.3, 5.6, 3.8, 6.5], [0, 6.8, 4, 5], [9.4, 5.3, 3.5, 6.4]]) {
+      for (const z of [-9.55, 9.55]) {
+        add(g, sgeo(1, 1), '#446675', x, y, z).scale.set(w, h, 0.25);
+        for (const offset of [-1, 0, 1]) box(g, 0.13, h * 1.32, 0.15, '#94a7a5', x + offset * w * 0.45, y, z + Math.sign(z) * 0.24);
+      }
+    }
+  },
+  president(g) {
+    for (const [x, w, h] of [[0, 16, 10], [-14, 15, 6], [14, 15, 6]]) {
+      box(g, w, h, 11, '#a95849', x, h / 2 - 1, 0);
+      for (let y = 1; y < h - 1; y += 2.1) {
+        box(g, w + 0.2, 0.26, 11.25, '#d1bfa8', x, y - 0.9, 0);
+        for (let dx = -w / 2 + 1.4; dx < w / 2; dx += 2.3) box(g, 0.78, 1.1, 0.15, '#52514e', x + dx, y, 5.56);
+      }
+    }
+    box(g, 6.3, 12, 6.3, '#a95849', 0, 13, 0);
+    for (const y of [10, 14, 18]) box(g, 6.7, 0.44, 6.7, '#d0bda4', 0, y, 0);
+    landmarkRoof(g, 7.3, 7.3, 2.6, 0, 19, 0, '#53645f');
+  },
+  sky85(g) {
+    for (const x of [-5, 5]) {
+      box(g, 8, 17, 9, '#527c80', x, 7.5, 0);
+      for (let y = 2; y <= 15; y += 2.6) box(g, 8.25, 0.22, 9.3, '#94aaa6', x, y, 0);
+    }
+    box(g, 13, 5, 9.1, '#60888b', 0, 17.5, 0);
+    box(g, 7.3, 12, 7.4, '#47777c', 0, 24, 0);
+    for (let y = 19; y < 31; y += 2.3) box(g, 7.5, 0.24, 7.6, '#9aadab', 0, y, 0);
+    box(g, 1.2, 3.4, 1.15, '#a5aea5', 0, 31.6, 0);
+  },
+  danjiang(g) {
+    box(g, 67, 0.95, 5.2, '#9da8a5', 0, 1.35, 0);
+    for (const z of [-2.55, 2.55]) box(g, 67, 0.32, 0.18, '#c8c9ba', 0, 2.02, z);
+    landmarkBeam(g, [2, -2, 0], [0, 9, 0], 2.55, '#c0c4b5');
+    landmarkBeam(g, [0, 9, 0], [6.3, 27, 0], 1.77, '#d3d6c8');
+    for (let i = 0; i < 7; i++) {
+      const y = 10 + i * 2.3, x = (y - 9) * 0.35;
+      for (const side of [-1, 1]) landmarkBeam(g, [x, y, 0], [side * (6 + i * 4.15), 1.8, side * 1.4], 0.13, '#d0d6cc');
+    }
+  },
+  notredame(g) {
+    const limestone = '#b3a691', roof = '#596262';
+    box(g, 16, 8.5, 26, limestone, 0, 3.1, 0);
+    landmarkRoof(g, 14, 22, 5, 0, 7.4, -2, roof);
+    for (const x of [-5, 5]) {
+      box(g, 5.7, 17, 5.8, limestone, x, 7.5, 11);
+      for (const d of [-1.25, 1.25]) box(g, 0.75, 3.8, 0.15, '#514d45', x + d, 11.6, 13.96);
+      box(g, 6.1, 0.65, 6.2, '#cbbb9e', x, 15.95, 11);
+      for (const z of [-9, -4, 1, 6]) landmarkBeam(g, [x * 1.95, 0, z], [x * 1.4, 6, z], 0.74, limestone);
+    }
+    cyl(g, 1.86, 1.86, 0.24, '#546277', 0, 6.7, 13.2, 14).rotation.x = Math.PI / 2;
+    cyl(g, 0.03, 0.68, 6.8, roof, 0, 15.4, -1, 6);
+  },
+  stpeter(g) {
+    const stone = '#c2b6a1';
+    box(g, 18, 9, 22, stone, 0, 4, -5);
+    box(g, 30, 7.7, 7, stone, 0, 3.4, 7);
+    for (let x = -13; x <= 13; x += 2.6) cyl(g, 0.38, 0.49, 7, '#e0d3ba', x, 3.7, 10.7, 8);
+    box(g, 31, 1, 7.4, '#d6c8ae', 0, 7.45, 7);
+    cyl(g, 6.2, 6.2, 3.4, stone, 0, 10.15, -5, 14);
+    landmarkDome(g, 0, 11.85, -5, 6.4, 7.9, '#798786');
+    landmarkTower(g, 0, -5, 1.8, 2, stone, '#777d77', 19.2);
+    landmarkCross(g, 0, 22.25, -5, '#c9ab69');
+  },
+  sagrada(g) {
+    const stone = '#aa8d70';
+    box(g, 20, 10, 24, stone, 0, 4, 0);
+    for (const z of [-7.8, 7.8]) for (const x of [-7.5, -3.6, 3.6, 7.5]) {
+      const h = Math.abs(x) > 5 ? 20 : 24;
+      cyl(g, 0.48, 2.02, h, stone, x, h / 2, z, 8);
+      for (let y = 8; y < h; y += 3.4) cyl(g, 1.95 - y * 0.055, 2.05 - y * 0.055, 0.42, '#c6ab84', x, y, z, 8);
+      add(g, sgeo(0.68), z < 0 ? '#788f78' : '#b46c54', x, h + 0.18, z);
+    }
+    cyl(g, 0.4, 2.5, 19, '#bc9f7f', 0, 19.25, 0, 10);
+    landmarkCross(g, 0, 28.8, 0, '#d8c6a6');
+  },
+  cologne(g) {
+    const stone = '#797b70', roof = '#485250';
+    box(g, 17, 10, 26, stone, 0, 4, -1);
+    landmarkRoof(g, 16, 19, 4.6, 0, 9, -4, roof);
+    for (const x of [-5.4, 5.4]) {
+      landmarkTower(g, x, 9, 5.5, 19, stone, roof);
+      for (const dx of [-2.45, 2.45]) for (const dz of [-2.38, 2.38]) {
+        landmarkTower(g, x + dx, 9 + dz, 0.92, 4.7, '#949287', roof, 14);
+      }
+      landmarkCross(g, x, 26.9, 9, '#a8a294');
+    }
+    for (const z of [-10, -4, 2]) for (const side of [-1, 1]) landmarkBeam(g, [side * 10.2, 0, z], [side * 7.8, 7, z], 0.68, stone);
+  },
+  florence(g) {
+    const stone = '#d8cbbb', tile = '#a7523b';
+    box(g, 25, 8, 18, stone, -4, 3.1, 0);
+    landmarkRoof(g, 22, 16, 3, -5, 7.1, 0, '#718172');
+    cyl(g, 8, 8, 6, stone, 6, 8.4, 0, 8);
+    landmarkDome(g, 6, 11.4, 0, 8.3, 10, tile);
+    landmarkTower(g, 6, 0, 1.4, 2.1, stone, '#aa593f', 21);
+    box(g, 5.8, 19, 5.8, stone, -13.5, 8.4, 11);
+    for (const y of [3, 7, 11, 15, 18]) {
+      box(g, 6.05, 0.52, 6.05, '#759083', -13.5, y, 11);
+      box(g, 1.35, 1.85, 0.15, '#675e56', -13.5, y - 1.3, 13.98);
+    }
+  },
+  basil(g) {
+    box(g, 29, 2.3, 24, '#9d5f50', 0, -0.8, 0);
+    const towers = [[0, 0, 15, '#559684'], [-7, -5, 10.5, '#bfa044'], [7, -5, 10.5, '#a7464d'], [-7, 5, 9, '#537a9d'], [7, 5, 9, '#669f63'], [0, 8, 8.2, '#bb8246'], [0, -8, 8.2, '#9c4153']];
+    for (const [x, z, h, roof] of towers) {
+      cyl(g, 2.45, 2.9, h, '#aa6555', x, h / 2, z, 8);
+      cyl(g, 2.15, 2.5, 0.6, '#d4b691', x, h, z, 8);
+      const onion = cache('onionDome', () => new T.LatheGeometry([[0.04, 0], [0.72, 0.18], [1, 0.42], [0.8, 0.66], [0.37, 0.83], [0.02, 1]].map(([r, y]) => new T.Vector2(r, y)), 14));
+      add(g, onion, roof, x, h + 0.15, z).scale.set(2.75, 5.2, 2.75);
+      landmarkCross(g, x, h + 5.1, z, '#d9bd72');
+    }
+  },
+};
 M.landmark = function (id) {
   const g = new T.Group();
   if (id === 'liberty') {
@@ -959,6 +1297,7 @@ M.landmark = function (id) {
     }
     for (let step = 0; step < 4; step++) box(g, 12.5 + step * 1.3, 0.33, 1.15, '#ae9581', 1.3, 0.3 - step * 0.26, 7.6 + step * 0.8);
   }
+  if (landmarkModels[id]) landmarkModels[id](g);
   return g;
 };
 // ---------------- 第 4 輪：馬爾地夫中央的兩層茅草華麗別墅（霓虹燈）----------------
