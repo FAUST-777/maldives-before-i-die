@@ -3,7 +3,7 @@ window.G = window.G || {};
 (function () {
 const G = window.G, D = G.D, W = G.W, M = G.M, T = THREE;
 const R = G.R = { cam: { yaw: 0.5, pitch: 0.62, dist: 26, tx: 0, ty: 0, tz: 0 }, picks: new Set(), t: 0, night: 0 };
-let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, petals, aurora, seabed, clouds, fishSchool, sailGuide;
+let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, petals, aurora, seabed, clouds, fishSchool, sailGuide, ambience;
 const ray = new T.Raycaster(), v2 = new T.Vector2(), tmp = new T.Vector3();
 
 R.init = function (el) {
@@ -47,6 +47,7 @@ R.init = function (el) {
   }
   fishSchool = makeFishSchool();
   scene.add(fishSchool.group);
+  ambience = G.Ambience.create(scene);
   // 雨、雪
   const rp = new Float32Array(1100 * 6);
   for (let i = 0; i < 1100; i++) { const x = Math.random() * 140 - 70, y = Math.random() * 70, z = Math.random() * 140 - 70; rp.set([x, y, z, x + 0.3, y + 1.4, z], i * 6); }
@@ -298,6 +299,7 @@ R.frame = function (dt, flash) {
     cl.position.x = c.tx + wrap(o.x - c.tx); cl.position.z = c.tz + wrap(o.z - c.tz);
   });
   swimFish(dt);
+  G.Ambience.tick(ambience, c, camera, dt, t, R.night);
   // 雨雪
   if (rain.visible) {
     rain.position.set(c.tx, 0, c.tz);

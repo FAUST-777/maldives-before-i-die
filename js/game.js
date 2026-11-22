@@ -162,7 +162,7 @@ function seatAll() {
   if (S.land == null) {
     if (MD.pm) { MD.boat.g.add(MD.pm.g); MD.pm.g.position.copy(MD.boat.seat.player); }
     if (MD.dm) { MD.boat.g.add(MD.dm.g); MD.dm.g.position.copy(MD.boat.seat.dog); }
-    if (MD.comp) { MD.boat.g.add(MD.comp.g); MD.comp.g.position.copy(MD.boat.seat.player).add(V(-0.95, 0, 0.9)); MD.comp.g.visible = true; }
+    if (MD.comp) { MD.boat.g.add(MD.comp.g); MD.comp.g.position.copy(MD.boat.seat.companion); MD.comp.g.visible = true; }
   } else {
     if (MD.pm) R.add(MD.pm.g);
     if (MD.dm) R.add(MD.dm.g);

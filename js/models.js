@@ -246,7 +246,12 @@ M.boat = function (ship) {
       cyl(t, 0.11, 0.11, 0.026, glow(W4.glow), x, 0.89, z, 8);
     }
   }
-  return { g, mounts, seat: { player: new T.Vector3(0.1, 0.86, 0.2), dog: new T.Vector3(-0.95, 0.86, -0.9), cat: new T.Vector3(0.95, 0.86, -2.0) } };
+  return { g, mounts, seat: {
+    player: new T.Vector3(0.91, HULL.deck, -0.42),
+    companion: new T.Vector3(-0.88, HULL.deck, -1.15),
+    dog: new T.Vector3(-0.83, HULL.deck, -2.78),
+    cat: new T.Vector3(0.12, HULL.deck, -1.94),
+  } };
 };
 
 // 共用貼圖，怪物各自保有動畫影格與材質。
