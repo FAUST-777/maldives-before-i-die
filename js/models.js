@@ -262,6 +262,29 @@ M.pixelTextures = function (id) {
   pixelTextures.set(id, textures);
   return textures;
 };
+const monsterTextures = new Map();
+function monsterFrames(type) {
+  if (monsterTextures.has(type)) return monsterTextures.get(type);
+  const spec = G.MONSTER_SHEETS[type], base = new T.TextureLoader().load(spec.src);
+  base.magFilter = base.minFilter = T.NearestFilter;
+  base.generateMipmaps = false; base.colorSpace = T.SRGBColorSpace;
+  base.wrapS = base.wrapT = T.ClampToEdgeWrapping;
+  const frames = Array.from({ length: 8 }, (_, i) => {
+    const tex = base.clone();
+    tex.repeat.set(1 / 8, 1); tex.offset.set(i / 8, 0); tex.needsUpdate = true;
+    return tex;
+  });
+  monsterTextures.set(type, frames);
+  return frames;
+}
+function monsterSprite(parts, type) {
+  const spec = G.MONSTER_SHEETS[type], textures = monsterFrames(type);
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map: textures[0], alphaTest: 0.08, transparent: true }));
+  sprite.position.y = spec.y; sprite.scale.set(spec.w, spec.h, 1);
+  parts.g.add(sprite);
+  parts.pixelMonster = { sprite, textures, y: spec.y, sea: !!spec.sea, strikeAt: -Infinity };
+  parts.spriteTop = spec.y + spec.h / 2;
+}
 function bossSprite(parts, type) {
   const [width, height, seaCenter] = D.BOSS_ART[type];
   const scale = seaCenter == null ? 1 : D.SEA_BOSS_SCALE, w = width * scale, h = height * scale;
@@ -292,6 +315,7 @@ M.mon = function (type, lv) {
     return parts;
   }
   if (D.BOSS_ART[type]) { bossSprite(parts, type); return parts; }
+  if (G.MONSTER_SHEETS && G.MONSTER_SHEETS[type]) { monsterSprite(parts, type); return parts; }
   if (type === 'crab') {
     const c = lv >= 3 ? '#8a2a4a' : '#c8432b';
     box(body, 1.1, 0.42, 0.8, c, 0, 0.45, 0);
@@ -454,11 +478,27 @@ function newMon(type, body, parts) {
 }
 M.bossStrike = function (parts) {
   const boss = parts.pixelBoss;
-  if (!boss) return;
-  boss.strikeAt = G.R.t;
-  boss.sprite.material.map = boss.textures[2];
+  if (boss) {
+    boss.strikeAt = G.R.t;
+    boss.sprite.material.map = boss.textures[2];
+  }
+  const mon = parts.pixelMonster;
+  if (mon) {
+    mon.strikeAt = G.R.t;
+    mon.sprite.material.map = mon.textures[4];
+  }
 };
 M.animMon = function (p, type, t, moving, atk, windup = false) {
+  if (p.pixelMonster) {
+    const mon = p.pixelMonster, since = G.R.t - mon.strikeAt;
+    let frame;
+    if (since >= 0 && since < 0.44) frame = 4 + Math.min(3, Math.floor(since / 0.11));
+    else if (windup) frame = 4;
+    else frame = moving ? Math.floor(t * (mon.sea ? 5 : 8)) % 4 : 0;
+    mon.sprite.material.map = mon.textures[frame];
+    mon.sprite.position.y = mon.y + Math.sin(t * (mon.sea ? 2.8 : 7)) * (mon.sea ? 0.12 : moving ? 0.06 : 0.025);
+    return;
+  }
   if (p.pixelBoss) {
     const { sprite, textures, y, sea, strikeAt = -Infinity } = p.pixelBoss;
     const since = G.R.t - strikeAt;
