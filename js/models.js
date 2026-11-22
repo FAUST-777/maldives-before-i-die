@@ -914,6 +914,50 @@ M.landmark = function (id) {
     }
     cyl(t2, 2.2, 2.4, 2.6, '#f4f0e6', 0, 24.5, 0, 12);
     g.position.y = -5;
+  } else if (id === 'torii') {
+    const red = '#ad3a31', trim = '#312a2f';
+    for (const side of [-1, 1]) {
+      const pillar = cyl(g, 0.9, 1.14, 14, red, side * 5, 4.1, 0, 10);
+      pillar.rotation.z = side * 0.035;
+      cyl(g, 1.3, 1.3, 1.6, trim, side * 5.25, 0.2, 0, 10);
+      box(g, 0.76, 4.3, 0.8, '#793931', side * 7.2, -0.25, 2.2);
+    }
+    box(g, 16.4, 0.72, 0.9, red, 0, 7.2, 0);
+    box(g, 18.1, 1.05, 1.36, red, 0, 11.0, 0);
+    box(g, 18.7, 0.45, 1.66, trim, 0, 11.72, 0);
+    for (const side of [-1, 1]) {
+      box(g, 3.4, 0.65, 1.62, trim, side * 9.0, 12.0, 0).rotation.z = side * 0.18;
+    }
+    box(g, 1.45, 2.6, 0.54, '#6e2c2d', 0, 9.0, 0);
+    box(g, 0.82, 1.8, 0.09, '#d09d72', 0, 9.0, 0.32);
+  } else if (id === 'moai') {
+    const stone = '#7b8073', weathered = '#575f55';
+    box(g, 30, 2.4, 10, weathered, 0, -2, 0);
+    for (const [x, z, scale, tilt] of [[-9, 0, 0.79, -0.12], [0, -1.3, 1.0, 0.04], [8.5, 0.8, 0.65, 0.13]]) {
+      const m = new T.Group(); m.position.set(x, -1.4, z); m.scale.setScalar(scale); m.rotation.z = tilt; g.add(m);
+      box(m, 4.3, 6.2, 3.4, weathered, 0, 3, 0);
+      box(m, 3.75, 8.7, 3.8, stone, 0, 9.3, 0);
+      box(m, 4.1, 0.8, 0.82, '#919582', 0, 11.5, 2.0);
+      box(m, 1.1, 3.15, 1.3, '#939784', 0, 9.7, 2.35);
+      box(m, 2.06, 0.37, 0.25, '#4a524a', 0, 8.0, 1.98);
+      box(m, 2.85, 1.05, 0.46, weathered, 0, 6.8, 1.99);
+      for (const side of [-1,1]) box(m, 0.48, 3.5, 1.2, '#656f61', side * 1.96, 9.8, 0.42);
+    }
+  } else if (id === 'opera') {
+    box(g, 36, 3.8, 22, '#947b68', 0, -1.7, 0);
+    box(g, 34, 1.1, 20, '#b09b88', 0, 0.15, 0);
+    box(g, 27, 2.7, 14, '#66584e', -0.8, 1.2, 0);
+    for (let i = 0; i < 6; i++) box(g, 1.4, 1.7, 0.14, '#4b6673', -10 + i * 4, 1.55, 7.06);
+    const shellGeo = cache('operaShell', () => new T.SphereGeometry(1, 11, 7, 0, Math.PI * 2, 0, Math.PI / 2));
+    for (const [x, z, h, rotation] of [[-10, -2, 7.8, -0.43], [-5, -2.8, 10, -0.34], [1, -3.6, 12.7, -0.38],
+      [5, 4.0, 7.1, -0.40], [10, 3.6, 9.0, -0.31], [13, -3.0, 5.5, -0.2]]) {
+      const roof = new T.Group(); roof.position.set(x, 2.15, z); roof.rotation.z = rotation; g.add(roof);
+      const shell = add(roof, shellGeo, '#e9e4d0', 0, 0, 0); shell.scale.set(5.0, h, 3.4);
+      const glass = box(roof, 7.4, 1.15, 0.38, '#597782', -0.20, 0.52, 2.05);
+      glass.rotation.y = -0.08;
+      for (const rib of [-2.3, 0, 2.3]) box(roof, 0.24, 1.3, 0.42, '#cdc7b2', rib, 0.55, 2.12);
+    }
+    for (let step = 0; step < 4; step++) box(g, 12.5 + step * 1.3, 0.33, 1.15, '#ae9581', 1.3, 0.3 - step * 0.26, 7.6 + step * 0.8);
   }
   return g;
 };

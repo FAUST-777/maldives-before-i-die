@@ -781,4 +781,7 @@ G.I18N.en = {
   "航行維修": "Underway Repairs",
   "每秒 +{n} 船 HP": "+{n} ship HP per second",
   "航行維修：每秒 +{n} 船 HP": "Underway repairs: +{n} ship HP per second",
+  "沉沒的嚴島神社大鳥居": "Sunken Great Torii of Itsukushima",
+  "沉沒的復活節島摩艾石像": "Sunken Moai of Easter Island",
+  "沉沒的雪梨歌劇院": "Sunken Sydney Opera House",
 };

@@ -204,6 +204,20 @@ W.gen = function () {
     const ring = Number(key);
     for (const t of types) W.seaBoss.push({ id: W.seaBoss.length, t, ring, ...bossPosition(ring) });
   }
+
+  const landmarkRng = rng(63752);
+  for (const lm of D.EXTRA_LANDMARKS) {
+    const inner = D.RINGS[lm.ring - 2] + 75, outer = D.RINGS[lm.ring - 1] - 75;
+    for (let attempt = 0; attempt < 400; attempt++) {
+      const a = -Math.PI / 2 + (landmarkRng() - 0.5) * 3.8, d = inner + landmarkRng() * (outer - inner);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (W.islands.some(i => Math.hypot(i.x - x, i.z - z) < i.r + lm.r + 70)) continue;
+      if (W.seaBoss.some(b => Math.hypot(b.x - x, b.z - z) < 165)) continue;
+      if (W.landmarks.some(l => Math.hypot(l.x - x, l.z - z) < l.r + lm.r + 150)) continue;
+      W.landmarks.push({ ...lm, x, z, rot: landmarkRng() * Math.PI * 2 });
+      break;
+    }
+  }
 };
 W.gen();
 })();
