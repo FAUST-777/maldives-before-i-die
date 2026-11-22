@@ -775,4 +775,6 @@ G.I18N.en = {
 "遠程連發四顆飛彈": "Fires a long-range salvo of four missiles",
 "垂直發射一枚母彈，在空中分裂成五枚追蹤飛彈": "Launches one rocket straight up, then splits into five homing missiles",
 "日本語": "日本語",
+  "櫻花飄": "Falling Cherry Blossoms",
+  "紫色極光": "Purple Aurora",
 };

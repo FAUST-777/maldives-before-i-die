@@ -383,9 +383,10 @@ function tick(dt) {
   if (!S.created) { creatorCam(dt); boatTick(dt); animAll(dt); R.setEnv(hour(), S.weather.k, 0); R.frame(dt, 0); return; }
   S.time += dt * 2;
   S.weather.left -= dt * 2;
-  if (S.weather.left <= 0) {
+  const night = isNight();
+  if (S.weather.left <= 0 || (!night && D.WEATHER[S.weather.k]?.night)) {
     const old = S.weather.k;
-    S.weather.k = G.pickW(Object.entries(D.WEATHER).map(([k, w]) => [k, w.w]));
+    S.weather.k = G.pickW(Object.entries(D.WEATHER).filter(([, w]) => !w.night || night).map(([k, w]) => [k, w.w]));
     S.weather.left = rnd(120, 360);
     if (S.weather.k !== old) toast(t('{i} 天氣變成{n}了', { i: D.WEATHER[S.weather.k].i, n: t(D.WEATHER[S.weather.k].n) }));
     if (old === 'rain' && (S.weather.k === 'sun' || S.weather.k === 'cloud') && !isNight()) { RT.rainbow = 60; addMood(15); toast(t('🌈 雨停了，天空出現彩虹！（情緒 +15）'), 'good'); }

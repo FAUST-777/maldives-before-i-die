@@ -3,7 +3,7 @@ window.G = window.G || {};
 (function () {
 const G = window.G, D = G.D, W = G.W, M = G.M, T = THREE;
 const R = G.R = { cam: { yaw: 0.5, pitch: 0.62, dist: 26, tx: 0, ty: 0, tz: 0 }, picks: new Set(), t: 0, night: 0 };
-let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, seabed, clouds;
+let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, petals, aurora, seabed, clouds;
 const ray = new T.Raycaster(), v2 = new T.Vector2(), tmp = new T.Vector3();
 
 R.init = function (el) {
@@ -46,10 +46,11 @@ R.init = function (el) {
   for (let i = 0; i < 1100; i++) { const x = Math.random() * 140 - 70, y = Math.random() * 70, z = Math.random() * 140 - 70; rp.set([x, y, z, x + 0.3, y + 1.4, z], i * 6); }
   const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.BufferAttribute(rp, 3));
   rain = new T.LineSegments(rg, new T.LineBasicMaterial({ color: '#c8dcf0', transparent: true, opacity: 0.55 })); rain.visible = false; rain.frustumCulled = false; scene.add(rain);
-  const np = new Float32Array(1300 * 3);
-  for (let i = 0; i < 1300; i++) np.set([Math.random() * 140 - 70, Math.random() * 60, Math.random() * 140 - 70], i * 3);
-  const ng = new T.BufferGeometry(); ng.setAttribute('position', new T.BufferAttribute(np, 3));
-  snow = new T.Points(ng, new T.PointsMaterial({ color: '#ffffff', size: 0.2, transparent: true, opacity: 0.85 })); snow.visible = false; snow.frustumCulled = false; scene.add(snow);
+  snow = fallingWeather(1750, '#ffffff', 0.28);
+  petals = fallingWeather(680, '#ff88ba', 0.54, petalTexture());
+  aurora = auroraSky();
+  snow.name = 'snow'; petals.name = 'blossom'; aurora.name = 'aurora';
+  scene.add(snow, petals, aurora);
   // 馬爾地夫：淺海（透出來是湖水綠）＋外圍暴風帶
   seabed = new T.Mesh(new T.CircleGeometry(420, 40), new T.MeshLambertMaterial({ color: '#f3e3b0' }));
   seabed.rotation.x = -Math.PI / 2; seabed.position.set(W.MAL.x, -2.6, W.MAL.z); scene.add(seabed);
@@ -80,6 +81,67 @@ function skyAt(h) {
   cS.set(a[1]).lerp(cB.set(b[1]), f); cW.set(a[4]).lerp(cA.set(b[4]), f);
   return { sun: a[2] + (b[2] - a[2]) * f, amb: a[3] + (b[3] - a[3]) * f };
 }
+function fallingWeather(count, color, size, map = null) {
+  const p = new Float32Array(count * 3);
+  for (let i = 0; i < p.length; i += 3) p.set([Math.random() * 100 - 50, Math.random() * 40 - 2, Math.random() * 100 - 50], i);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
+  const effect = new T.Points(g, new T.PointsMaterial({ map, color, size, transparent: true, opacity: 0.9, depthWrite: false, alphaTest: 0.2 }));
+  effect.visible = false; effect.frustumCulled = false;
+  return effect;
+}
+function petalTexture() {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 8;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(2, 2, 5, 3); ctx.fillRect(3, 1, 2, 1); ctx.fillRect(3, 5, 3, 1); ctx.fillRect(3, 6, 1, 1);
+  ctx.fillStyle = '#ffb9d9'; ctx.fillRect(2, 4, 4, 1);
+  const tex = new T.CanvasTexture(canvas);
+  tex.magFilter = tex.minFilter = T.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+function auroraSky() {
+  const mat = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: { time: { value: 0 }, opacity: { value: 0 } },
+    vertexShader: `
+      varying vec2 uvSky;
+      void main() { uvSky = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      varying vec2 uvSky;
+      uniform float time;
+      uniform float opacity;
+      float curtain(float center, float width, float folds) {
+        float d = (uvSky.y - center) / width;
+        return exp(-abs(d) * 2.4) * (0.58 + 0.42 * folds);
+      }
+      void main() {
+        float x = uvSky.x, y = uvSky.y, t = time * 0.28;
+        float bend = sin(x * 8.0 + t) * 0.16 + sin(x * 17.0 - t) * 0.065;
+        float folds = 0.5 + 0.5 * sin(x * 155.0 + sin(x * 17.0 + t) * 3.0 - t);
+        float a = curtain(0.55 + bend, 0.30, folds);
+        float b = curtain(0.30 - bend * 0.55, 0.18, folds);
+        float fade = smoothstep(0.0, 0.16, x) * (1.0 - smoothstep(0.84, 1.0, x))
+          * smoothstep(0.0, 0.17, y) * (1.0 - smoothstep(0.81, 1.0, y));
+        vec3 color = mix(vec3(0.46, 0.17, 1.0), vec3(1.0, 0.22, 0.87), clamp(y + sin(x * 8.0 + t) * 0.20, 0.0, 1.0));
+        gl_FragColor = vec4(color, clamp((a + b * 0.55) * fade * opacity, 0.0, 0.85));
+      }`,
+  });
+  const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), mat);
+  mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = -1;
+  return mesh;
+}
+function driftWeather(effect, cameraPos, dt, time, blossom) {
+  effect.position.set(cameraPos.tx, 0, cameraPos.tz);
+  const pos = effect.geometry.attributes.position, a = pos.array;
+  for (let i = 0; i < a.length; i += 3) {
+    const sway = Math.sin(time * (blossom ? 2 : 1) + i);
+    a[i] += dt * (blossom ? 2 + sway * 1.6 : sway * 0.75);
+    a[i + 1] -= dt * (blossom ? 2.2 + (i % 13) * 0.09 : 3.2 + (i % 10) * 0.12);
+    if (a[i + 1] < -2) a[i + 1] += 40;
+    if (a[i] > 50) a[i] -= 100;
+    if (a[i] < -50) a[i] += 100;
+  }
+  pos.needsUpdate = true;
+}
 const LAGOON = new T.Color('#2bd0c8');
 R.setEnv = function (hour, wk, nearStorm, lagoon = 0) {
   const k = skyAt(hour);
@@ -99,9 +161,13 @@ R.setEnv = function (hour, wk, nearStorm, lagoon = 0) {
   moonMesh.position.set(c.tx - Math.cos(a) * 420, -Math.sin(a) * 300, c.tz - 120); moonMesh.visible = Math.sin(a) < 0.05 && st < 0.5;
   sun.position.set(c.tx + Math.cos(a) * 100, Math.max(20, Math.abs(Math.sin(a)) * 120), c.tz - 40); sun.target.position.set(c.tx, 0, c.tz);
   if (Math.sin(a) < 0) { sun.intensity = 0.15 * (1 - st); sun.color.set('#9fb4ff'); } else sun.color.set('#fff4e0');
-  rain.visible = wk === 'rain' || nearStorm > 0.3; snow.visible = wk === 'snow' && nearStorm < 0.3;
+  rain.visible = wk === 'rain' || nearStorm > 0.3;
+  snow.visible = wk === 'snow' && nearStorm < 0.3;
+  petals.visible = wk === 'blossom' && nearStorm < 0.3;
+  aurora.visible = wk === 'aurora' && R.night > 0.35 && nearStorm < 0.3;
+  aurora.material.uniforms.opacity.value = R.night * 0.9;
   R.cloudMat.color.set(st > 0.5 ? '#9aa3ad' : '#ffffff');
-  clouds.children.forEach((c, i) => { c.visible = i < (wk === 'sun' ? 8 : 26); });
+  clouds.children.forEach((c, i) => { c.visible = i < (st < 0.3 ? 8 : 26); });
   W.waveAmp = 1 + st * 0.9;
   stars.position.set(c.tx, 0, c.tz);
   seabed.visible = Math.hypot(c.tx - W.MAL.x, c.tz - W.MAL.z) < 1100;
@@ -134,11 +200,14 @@ R.frame = function (dt, flash) {
     for (let i = 0; i < a.length; i += 6) { a[i + 1] -= dt * 55; a[i + 4] -= dt * 55; if (a[i + 1] < -1) { a[i + 1] += 70; a[i + 4] += 70; } }
     rain.geometry.attributes.position.needsUpdate = true;
   }
-  if (snow.visible) {
-    snow.position.set(c.tx, 0, c.tz);
-    const a = snow.geometry.attributes.position.array;
-    for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * 3.5; a[i] += Math.sin(t + i) * dt * 0.6; if (a[i + 1] < -1) a[i + 1] += 60; }
-    snow.geometry.attributes.position.needsUpdate = true;
+  if (snow.visible) driftWeather(snow, c, dt, t, false);
+  if (petals.visible) driftWeather(petals, c, dt, t, true);
+  if (aurora.visible) {
+    const distance = 430, halfHeight = Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * distance;
+    aurora.quaternion.copy(camera.quaternion);
+    aurora.position.set(0, halfHeight * 0.67, -distance).applyQuaternion(camera.quaternion).add(camera.position);
+    aurora.scale.set(2.05 * halfHeight * camera.aspect, 0.54 * halfHeight, 1);
+    aurora.material.uniforms.time.value = t;
   }
   // 選取圈
   if (R.selTarget) { const p = R.selTarget(); if (p) { R.sel.visible = true; R.sel.position.set(p.x, p.y + 0.05, p.z); const k = p.r * (1 + Math.sin(R.t * 6) * 0.08); R.sel.scale.set(k, 1, k); R.sel.rotation.y += dt * 1.5; } else R.sel.visible = false; }
