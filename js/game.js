@@ -597,15 +597,17 @@ function makeSea(tp, x, z, lv, sid) {
 function spawnSea() {
   const b = S.boat, lv = Math.min(5, W.ringAt(b.x, b.z));
   const tp = lv >= 5 && Math.random() < 0.4 ? 'serpent' : G.pickW(D.SEA_POOL[lv]);
-  const a = Math.random() * Math.PI * 2, x = b.x + Math.cos(a) * 130, z = b.z + Math.sin(a) * 130;
-  if (W.islandAt(x, z, 6)) return;
-  makeSea(tp, x, z, lv);
+  for (let k = 0; k < 6; k++) {   /* 第 38 輪：位置撞到島就換個方向再試，不要白白少一隻 */
+    const a = Math.random() * Math.PI * 2, x = b.x + Math.cos(a) * 130, z = b.z + Math.sin(a) * 130;
+    if (W.islandAt(x, z, 6)) continue;
+    makeSea(tp, x, z, lv); return;
+  }
 }
 function seaTick(dt) {
   const b = S.boat, dO = Math.hypot(b.x, b.z), dm = Math.hypot(b.x - W.MAL.x, b.z - W.MAL.z), ss = shipStats();
   const ring = W.ringAt(b.x, b.z), lv = Math.min(5, ring), near = dm < 1500 ? 2 : 0;   // 越靠近馬爾地夫怪越多
-  const cap = D.SEA_CAP(lv) + near, normal = RT.sea.filter(m => !m.boss).length;
-  if (dO > 230 && S.tut >= 4 && dm > 380) { RT.seaT -= dt * (1 + 0.25 * (lv - 1) + near * 0.3); if (RT.seaT <= 0 && normal < cap) { RT.seaT = rnd(28, 55); spawnSea(); } }
+  const cap = D.SEA_CAP(lv) + near, normal = RT.sea.filter(m => !m.boss && !m.esc).length;
+  if (dO > 230 && S.tut >= 4 && dm > 380) { RT.seaT -= dt * (1 + 0.25 * (lv - 1) + near * 0.3); if (RT.seaT <= 0 && normal < cap) { RT.seaT = rnd(10, 20); spawnSea(); } }   /* 第 38 輪：海怪出現頻率約 2.7 倍（原本 28~55 秒一隻） */
   // 第 13 輪：遊蕩海盜船——沒出現時照時間繞著馬爾地夫巡航，出現後地圖標記跟著船走
   W.seaBoss.forEach(sb => {
     if (!sb.roam) return;
@@ -616,12 +618,17 @@ function seaTick(dt) {
   // 海上 BOSS：開進 BOSS 海域就出現
   W.seaBoss.forEach(sb => {
     if (Math.hypot(sb.x - b.x, sb.z - b.z) > 170 || S.bossT['S' + sb.id] > now() || RT.sea.some(m => m.sid === sb.id)) return;
-    makeSea(sb.t, sb.x, sb.z, sb.ring, sb.id);
+    const bm = makeSea(sb.t, sb.x, sb.z, sb.ring, sb.id);
     toast(t('⚠ 海上 BOSS「{n}」出現了！', { n: t(D.SEA[sb.t].n) }), 'bad');
+    if (sb.ring >= D.SEA_ESCORT_RING) {   /* 第 38 輪：第 3 圈起 BOSS 身邊跟一隻小怪 */
+      const lv2 = Math.min(5, sb.ring), et = G.pickW(D.SEA_POOL[lv2]), a = Math.random() * Math.PI * 2, e = makeSea(et, sb.x + Math.cos(a) * (bm.r + 10), sb.z + Math.sin(a) * (bm.r + 10), lv2);
+      e.esc = bm; e.eoff = a;
+    }
   });
   for (let i = RT.sea.length - 1; i >= 0; i--) {
     const m = RT.sea[i], B = D.SEA[m.t], dx = b.x - m.x, dz = b.z - m.z, d = Math.hypot(dx, dz);
-    if (d > (m.boss ? 400 : 330) || dm < 380) { R.remove(m.parts.g); R.bars.delete(m.bar); R.picks.delete(m.parts.g); RT.sea.splice(i, 1); if (RT.focus === m) RT.focus = null; continue; }
+    if (m.esc && (m.esc.hp <= 0 || !RT.sea.includes(m.esc))) m.esc = null;   /* 第 38 輪：BOSS 不在了就變普通海怪 */
+    if (d > (m.boss || m.esc ? 400 : 330) || dm < 380) { R.remove(m.parts.g); R.bars.delete(m.bar); R.picks.delete(m.parts.g); RT.sea.splice(i, 1); if (RT.focus === m) RT.focus = null; continue; }
     if (d < 95) m.aggro = true;
     let vx = 0, vz = 0;
     m.bossWindup = false;
@@ -639,6 +646,9 @@ function seaTick(dt) {
           if (S.ship.hp <= 0) { sink(); return; }
         }
       }
+    } else if (m.esc) {   /* 第 38 輪：護衛小怪繞在 BOSS 身邊 */
+      m.eoff += dt * 0.5; const E = m.esc, rr = E.r + 10, tx = E.x + Math.cos(m.eoff) * rr - m.x, tz = E.z + Math.sin(m.eoff) * rr - m.z, td = Math.hypot(tx, tz);
+      if (td > 1) { const sp = Math.min(Math.max(B.spd, D.SEA[E.t].spd || 0) * 1.3, td * 3); vx = tx / td * sp; vz = tz / td * sp; }
     } else {
       m.wt -= dt; if (m.wt <= 0) { m.wt = rnd(3, 6); m.wx = m.x + rnd(-30, 30); m.wz = m.z + rnd(-30, 30); }
       const wx = m.wx - m.x, wz = m.wz - m.z, wd = Math.hypot(wx, wz); if (wd > 1) { vx = wx / wd * B.spd * 0.4; vz = wz / wd * B.spd * 0.4; }
@@ -1184,6 +1194,15 @@ function shopStock() {
   }
   return S.shop.items;
 }
+// 第 38 輪：花金幣刷新商品（優先換成還沒擁有的）
+function shopRefresh() {
+  shopStock(); const n = S.shop.ref || 0, c = D.SHOP_REFRESH(n);
+  if ((S.inv.gold || 0) < c) { toast(t('金幣不夠'), 'bad'); return false; }
+  S.inv.gold -= c;
+  const pool = Object.keys(D.EQUIP).filter(id => D.EQUIP[id].gold), fresh = pool.filter(id => !S.own[id]).sort(() => Math.random() - 0.5), rest = pool.filter(id => S.own[id]).sort(() => Math.random() - 0.5);
+  S.shop.items = fresh.concat(rest).slice(0, Math.min(D.MERCHANT_N, pool.length)); S.shop.ref = n + 1;
+  toast(t('🔄 商人換了一批貨（-{c} 金幣）', { c }), 'good'); save(); return true;
+}
 function shopBuy(id) {
   const e = D.EQUIP[id]; if (!e || S.own[id]) return;
   if ((S.inv.gold || 0) < e.gold) { toast(t('金幣不夠'), 'bad'); return; }
@@ -1257,6 +1276,7 @@ function plantFlag(auto) {
 function flagAll() {
   W.islands.forEach(isl => { const st = islS(isl.id); if (!st.flag) st.flag = true; if (!S.seen.includes(isl.id)) S.seen.push(isl.id); });
   RT.loaded.forEach(L => { if (!L.flag) addFlag(L); });
+  S.found = S.found || {}; W.landmarks.forEach(l => { S.found[l.id] = 1; });   /* 第 38 輪：地標也全開 */
   save();
 }
 function placeBoatAt(isl) {
@@ -1293,6 +1313,21 @@ function teleport(id) {
   const isl = W.islands[id]; placeBoatAt(isl);
   land(isl);
 }
+// 第 38 輪：傳送到去過的地標（停在地標旁邊的空曠海面）
+function teleportLm(id) {
+  const l = W.landmarks.find(q => q.id === id); if (!l || !(S.found || {})[id]) return;
+  if (S.land != null) board();
+  stopFish(); clearSea();
+  const ok = (x, z) => !W.islands.some(i => { const e = W.edge(i, x, z); return e.d < e.R + 9; }) && !W.landmarks.some(q => Math.hypot(x - q.x, z - q.z) < q.r + 6);
+  let p = null;
+  for (let r = l.r + 10; r <= l.r + 200 && !p; r += 6) for (let k = 0; k < 24; k++) { const a = Math.atan2(-l.z, -l.x) + k / 24 * Math.PI * 2, x = l.x + Math.cos(a) * r, z = l.z + Math.sin(a) * r; if (ok(x, z)) { p = { x, z }; break; } }
+  if (!p) p = { x: l.x, z: l.z + l.r + 20 };
+  const b = S.boat; b.x = p.x; b.z = p.z; b.yaw = Math.atan2(-(l.x - p.x), -(l.z - p.z)); RT.boat.dest = null; RT.boat.spd = 0;
+  R.cam.tx = p.x; R.cam.tz = p.z;
+  stream(true); seatAll(); save();
+  toast(t('🌀 傳送到「{n}」', { n: t(l.n) }), 'good');
+  G.UI && G.UI.refresh();
+}
 function investigate() {
   const isl = curIsl(); if (!isl || !isl.ruin) return;
   const st = islS(S.land), k = isl.ruin.lore, first = !st.lore;
@@ -1315,9 +1350,9 @@ function tutCheck() {
 // ---------------- 對外 ----------------
 G.game = {
   get S() { return S; }, newSave, save, has, pay, give, maxHp, boatMax, stats, shipStats, hour, day, isNight, canLand, land, board, unstuck, tap, sailTo, fishStart, stopFish, reel,
-  placeStart, placeAt, placeOk, placeCancel, B_ACT, filterCount, cropStage, animals, craftEquip, craftExtra, craftDiesel, equip, shipUp, shipLook, atDock, eat, eatBest, pet, plantFlag, teleport, nearRuin, investigate,
+  placeStart, placeAt, placeOk, placeCancel, B_ACT, filterCount, cropStage, animals, craftEquip, craftExtra, craftDiesel, equip, shipUp, shipLook, atDock, eat, eatBest, pet, plantFlag, teleport, teleportLm, nearRuin, investigate,
   useDiesel, dieselLeft, rigLook, rebuildPerson, rebuildDog, rebuildBoat, islS, curIsl, stream, now, creatorFocus, addMood, gainXP, skill, learnSkill, radarLv, setFlagStyle,
-  marketInit, shopStock, shopBuy, gainEquip, flagAll, compStats, compSet, rebuildComp, get RT() { return RT; },
+  marketInit, shopStock, shopBuy, shopRefresh, gainEquip, flagAll, compStats, compSet, rebuildComp, get RT() { return RT; },
   setNoSave(v) { noSave = v; },
   reset() { noSave = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); },
   importSave(v) { noSave = true; try { localStorage.setItem(SAVE_KEY, JSON.stringify(v)); } catch (e) { noSave = false; return false; } location.reload(); return true; },

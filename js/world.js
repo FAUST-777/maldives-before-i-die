@@ -218,6 +218,20 @@ W.gen = function () {
       break;
     }
   }
+  // 第 38 輪：神秘商人每圈 2 個（獨立亂數、最後才放，不影響既有島嶼／Boss／地標）
+  const mRng = rng(80417);
+  for (let ring = 1; ring <= D.RING_COUNT; ring++) {
+    const have = W.islands.filter(i => i.ring === ring && i.merchant).length;
+    const cand = W.islands.filter(i => i.ring === ring && !i.starter && !i.goal && i.type !== 'maldives' && !i.ruin && !i.diesel && !i.boss && !i.merchant && !i.teacher && !i.npc && i.r >= 9).sort((a, b) => (b.r >= 12) - (a.r >= 12) || mRng() - 0.5);   // 先挑大島，不夠再用小一點的
+    // 空島不夠（第 1 圈島很少）：改放在有遺跡或柴油的大島，擺攤位置離它們遠一點
+    const back = W.islands.filter(i => i.ring === ring && !i.starter && !i.goal && i.type !== 'maldives' && !i.boss && !i.merchant && !i.teacher && !i.npc && i.r >= 22 && (i.ruin || i.diesel)).sort((a, b) => b.r - a.r);
+    for (let k = have; k < D.MERCHANT_PER_RING && (cand.length || back.length); k++) {
+      const isl = cand.length ? cand.shift() : back.shift(), avoid = [isl.ruin, isl.diesel].filter(Boolean);
+      let p = null; for (let tr = 0; tr < 40 && !p; tr++) { const q = clearSpot(isl, mRng, avoid.length ? 0.45 : 0, 6); if (avoid.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 10)) p = q; }
+      if (!p) { k--; continue; }
+      isl.merchant = { x: p.x, z: p.z }; isl.mons = isl.mons.filter(m => Math.hypot(m.x - p.x, m.z - p.z) > 12);
+    }
+  }
 };
 W.gen();
 })();

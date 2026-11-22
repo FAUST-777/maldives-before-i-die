@@ -251,6 +251,7 @@ function renderSheet(force) {
 UI.shop = function () {
   const S = St(), items = gm().shopStock();
   modal(`<h2>🪙 ${t('神秘商人')}</h2><p class="muted small">${t('「嘿嘿……好東西只賣給有金幣的人。每天換一批貨。」')}　🪙 <b>${S.inv.gold || 0}</b></p>
+    <div class="shopref"><span class="muted small">${t('不喜歡這批貨？可以花金幣叫商人換一批（同一天越換越貴）。')}</span><button class="btn" data-shopref ${(S.inv.gold || 0) < D.SHOP_REFRESH(S.shop.ref || 0) ? 'disabled' : ''}>🔄 ${t('刷新')} 🪙${D.SHOP_REFRESH(S.shop.ref || 0)}</button></div>
     ${items.map(id => { const e = D.EQUIP[id], own = S.own[id]; return `<div class="card"><div class="ic">${eqIcon(id)}</div><div class="tx"><b>${t(e.n)}</b><div class="muted small">${t(D.SLOT_N[e.slot])}・${statTxt(e)}</div></div><button class="btn primary" data-shopbuy="${id}" ${own || (S.inv.gold || 0) < e.gold ? 'disabled' : ''}>${own ? t('已擁有') : `🪙${e.gold}`}</button></div>`; }).join('')}
     <div class="brow"><button class="btn primary" data-close>${t('離開')}</button></div>`);
 };
@@ -359,6 +360,8 @@ function renderMenu() {
 // ---------------- 地圖：先選島（標在地圖上）再按確認傳送 ----------------
 function mapModal() {
   const S = St(), flags = Object.keys(S.isl).filter(id => S.isl[id].flag).map(Number), sel = UI.mapSel;
+  /* 第 38 輪：地圖下方分成「島嶼／地標」兩個分頁；去過的地標也能傳送 */
+  const tab = UI.mapTab || 'isl', selL = UI.mapSelL, lms = W.landmarks.filter(l => (S.found || {})[l.id]);
   const nm = isl => isl.starter ? t('新手島') : isl.type === 'maldives' ? t('馬爾地夫') : isl.merchant ? t('神秘商人之島') : t('島 #{n}', { n: isl.id });
   // 第 14 輪：有隱藏故事的島在傳送清單標註（未調查／已讀＋系列名）
   const loreTag = isl => (isl.teacher ? `・🎨${t('復興商工')}` : '') + loreTag0(isl);
@@ -366,9 +369,11 @@ function mapModal() {
   const loreTag0 = isl => { if (!isl.ruin) return ''; const L = D.LORE[isl.ruin.lore], rd = (S.isl[isl.id] || {}).lore; return `・📜${t(D.LORE_SERIES[L.series || 'main'])}${rd ? '✔' : t('（未調查）')}`; };
   modal(`<h2>🗺 ${t('地圖')}</h2><p class="muted small">${S.land == null ? t('點地圖上的位置，船就會開過去。＋／－（滾輪、雙指）縮放，放大後可拖曳。') : t('在島上不能開船；可以用旗子傳送。')}${t('虛線是每一圈的邊界。')}${gm().radarLv() ? t('📡 雷達偵測到第 {n} 圈。', { n: gm().radarLv() }) : ''}</p>
     <div class="mapwrap"><canvas id="bigmap"></canvas><div class="mapzoom"><button data-mapz="1" title="${t('放大')}">＋</button><button data-mapz="-1" title="${t('縮小')}">－</button><button data-mapz="0" title="${t('回到船的位置')}">⌖</button></div></div>
-    <div class="lh">🚩 ${t('插過旗的島（先選，再按傳送）')}</div>
-    <div class="flags">${flags.length ? flags.map(id => { const isl = W.islands[id]; return `<button class="btn sm ${sel === id ? 'on' : ''}" data-mapsel="${id}">${nm(isl)}・${t('第{n}圈', { n: isl.ring })}${bossTag(isl)}${loreTag(isl)}${S.isl[id].b.length ? `・🏠${S.isl[id].b.length}` : ''}</button>`; }).join('') : `<p class="muted small">${t('還沒有插旗。上岸就會自動插旗。')}</p>`}</div>
-    <div class="brow">${sel != null ? `<button class="btn good big" data-tp="${sel}">🌀 ${t('傳送到「{n}」', { n: nm(W.islands[sel]) + loreTag(W.islands[sel]) })}</button>` : ''}<button class="btn" data-close>${t('關閉')}</button></div>`);
+    <div class="tabs maptabs">${[['isl', '🏝 ' + t('島嶼') + ` ${flags.length}`], ['lm', '🗿 ' + t('地標') + ` ${lms.length}`]].map(([k, n]) => `<button class="btn sm ${tab === k ? 'on' : ''}" data-maptab="${k}">${n}</button>`).join('')}</div>
+    ${tab === 'lm' ? `<div class="lh">🗿 ${t('去過的地標（先選，再按傳送）')}</div><div class="flags">${lms.length ? lms.map(l => `<button class="btn sm ${selL === l.id ? 'on' : ''}" data-mapsell="${l.id}">${t(l.n)}・${t('第{n}圈', { n: D.ringAt(Math.hypot(l.x, l.z)) })}</button>`).join('') : `<p class="muted small">${t('還沒有發現地標。開船經過沉沒地標附近就會記錄下來。')}</p>`}</div>` : `
+    <div class="lh">🚩 ${t('去過的島（先選，再按傳送）')}</div>
+    <div class="flags">${flags.length ? flags.map(id => { const isl = W.islands[id]; return `<button class="btn sm ${sel === id ? 'on' : ''}" data-mapsel="${id}">${nm(isl)}・${t('第{n}圈', { n: isl.ring })}${bossTag(isl)}${loreTag(isl)}${S.isl[id].b.length ? `・🏠${S.isl[id].b.length}` : ''}</button>`; }).join('') : `<p class="muted small">${t('還沒有插旗。上岸就會自動插旗。')}</p>`}</div>`}
+    <div class="brow tpbar">${tab === 'isl' && sel != null ? `<button class="btn good big" data-tp="${sel}">🌀 ${t('傳送到「{n}」', { n: nm(W.islands[sel]) + loreTag(W.islands[sel]) })}</button>` : ''}${tab === 'lm' && selL ? `<button class="btn good big" data-tplm="${selL}">🌀 ${t('傳送到「{n}」', { n: t((W.landmarks.find(l => l.id === selL) || {}).n || '') })}</button>` : ''}<button class="btn" data-close>${t('關閉')}</button></div>`);
   drawMap();
 }
 // 第 10 輪：展開地圖可縮放（＋／－、滾輪、雙指）＋拖曳移動
@@ -417,6 +422,7 @@ function drawMap() {
     cx.fillStyle = isl.type === 'maldives' ? '#7cf0d0' : S.seen.includes(isl.id) ? '#e8d8a0' : 'rgba(232,216,160,.5)'; cx.fillRect(x - r, y - r, r * 2, r * 2);
     marks(cx, x, y, isl, 10);
   });
+  if (UI.mapSelL) { const l = W.landmarks.find(q => q.id === UI.mapSelL); if (l) { const [x, y] = P(l.x, l.z); cx.strokeStyle = '#7cf0d0'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(x, y, 10, 0, 7); cx.stroke(); } }
   if (UI.mapSel != null) { const isl = W.islands[UI.mapSel], [x, y] = P(isl.x, isl.z); cx.strokeStyle = '#7cf0d0'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(x, y, 9, 0, 7); cx.stroke(); cx.beginPath(); cx.moveTo(x, y - 20); cx.lineTo(x, y - 11); cx.moveTo(x - 4, y - 15); cx.lineTo(x, y - 11); cx.lineTo(x + 4, y - 15); cx.stroke(); }
   const [mx, mz] = P(W.MAL.x, W.MAL.z); cx.fillStyle = '#fff'; cx.font = 'bold 12px sans-serif'; cx.textAlign = 'center'; cx.fillText(S.seen.includes(W.MAL_ID) ? t('馬爾地夫') : t('馬爾地夫？'), mx, mz - 10);
   const [tx, tz] = P(W.T101.x, W.T101.z); cx.fillText('101', tx, tz + 14); cx.textAlign = 'left';
@@ -668,7 +674,7 @@ document.addEventListener('click', e => {
   if ('journal' in d) { journal(); return; }
   if ('secret' in d) {
     const inp = $('#secretCode'), code = inp ? inp.value.trim() : '';
-    if (code === D.SECRET_FLAGS) { gm().flagAll(); UI.toast(t('🔮 神秘的力量……所有島嶼都插上旗子，可以傳送到任何一座島了！'), 'good'); if (inp) inp.value = ''; return; }
+    if (code === D.SECRET_FLAGS) { gm().flagAll(); UI.toast(t('🔮 神秘的力量……所有島嶼都插上旗子、所有地標都解鎖了，可以傳送到任何地方！'), 'good'); if (inp) inp.value = ''; return; }
     if (code === D.SECRET_ALL) {   // 第 18 輪：全部人物裝備＋頭飾、船的每個部位升到最高
       Object.keys(D.EQUIP).forEach(id => { S.own[id] = 1; });
       D.SHIP_SLOTS.forEach(k => { S.ship.lv[k] = D.SHIP[k].max; }); S.ship.hp = gm().boatMax(); gm().rebuildBoat();
@@ -716,6 +722,7 @@ document.addEventListener('click', e => {
   if (d.shiplook) { gm().shipLook(d.shiplook, +d.i); renderMenu(); return; }
   if (d.npcnext) { UI.npcTalk(+d.npcnext); return; }
   if (d.shopbuy) { gm().shopBuy(d.shopbuy); UI.shop(); return; }
+  if ('shopref' in d) { gm().shopRefresh(); UI.shop(); return; }
   if (d.build) { UI.sheet(null); gm().placeStart(d.build); return; }
   if ('placeok' in d) { gm().placeOk(); return; }
   if ('placeno' in d) { gm().placeCancel(); return; }
@@ -726,7 +733,10 @@ document.addEventListener('click', e => {
   if (d.bact) { const bi = +UI.sheetK.slice(4); gm().B_ACT[d.bact](bi, d.arg, d.n); gm().save(); renderSheet(true); return; }
   if ('tutopen' in d) { S.tutHide = false; UI.quest(true); return; }
   if ('tutfold' in d) { questOpenT = 0; UI.quest(); return; }
-  if (d.mapsel) { UI.mapSel = +d.mapsel; mapModal(); return; }
+  if (d.mapsel) { UI.mapSel = +d.mapsel; UI.mapSelL = null; mapModal(); return; }
+  if (d.maptab) { UI.mapTab = d.maptab; mapModal(); return; }
+  if (d.mapsell) { UI.mapSelL = d.mapsell; UI.mapSel = null; mapModal(); return; }
+  if (d.tplm) { closeModal(); UI.mapSelL = null; gm().teleportLm(d.tplm); return; }
   if (d.tp) { closeModal(); UI.mapSel = null; gm().teleport(+d.tp); return; }
 });
 document.addEventListener('keydown', e => {
