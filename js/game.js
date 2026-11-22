@@ -619,12 +619,15 @@ function seaTick(dt) {
     if (d > (m.boss ? 400 : 330) || dm < 380) { R.remove(m.parts.g); R.bars.delete(m.bar); R.picks.delete(m.parts.g); RT.sea.splice(i, 1); if (RT.focus === m) RT.focus = null; continue; }
     if (d < 95) m.aggro = true;
     let vx = 0, vz = 0;
+    m.bossWindup = false;
     if (m.t === 'pirate') { const v = pirateTick(m, B, d, dx, dz, dt, ss); vx = v[0]; vz = v[1]; if (S.ship.hp <= 0) { sink(); return; } }
     else if (m.aggro) {
       if (d > m.r + 3.4) { vx = dx / d * B.spd; vz = dz / d * B.spd; }
       else {
         m.cd -= dt;
+        m.bossWindup = m.cd > 0 && m.cd <= 0.22;
         if (m.cd <= 0) {
+          M.bossStrike(m.parts);
           m.cd = B.cd; const dmg = Math.max(1, Math.round(m.dmg * (1 - ss.def / (ss.def + 30))));
           S.ship.hp = Math.max(0, S.ship.hp - dmg); RT.combatT = R.t; R.float(`-${dmg}`, V(b.x, 3, b.z), 'hurt'); R.splash({ x: (b.x + m.x) / 2, z: (b.z + m.z) / 2 });
           if (ss.ram > 0) hurtSea(m, ss.ram);
@@ -646,7 +649,7 @@ function seaTick(dt) {
       P.head.position.set(0, 2 + Math.sin(ph) * 0.8, 0);
       P.seg.forEach((s, k) => { s.position.set(Math.sin(ph - k * 0.6) * 0.8, Math.sin(ph - (k + 1) * 0.7) * 2.2 - 0.3, 1.6 + k * 1.3); });
     }
-    M.animMon(m.parts, m.t, R.t + m.ph, true, m.cd > B.cd - 0.3 ? 1 : 0);
+    M.animMon(m.parts, m.t, R.t + m.ph, true, m.cd > B.cd - 0.3 ? 1 : 0, m.bossWindup);
   }
 }
 // 第 13 輪：海盜船 AI——巡航；開戰後保持距離繞圈，三種武器各自冷卻、預判你的位置開火
@@ -663,7 +666,10 @@ function pirateTick(m, B, d, dx, dz, dt, ss) {
     for (const [k, Wp] of Object.entries(P.wpn)) {
       const mt = m.parts.mounts && m.parts.mounts[k];
       if (mt) mt.rotation.y = Math.atan2(-dx, -dz) - m.yaw;
-      m.wcd[k] -= dt; if (d > Wp.range || m.wcd[k] > 0 || S.land != null) continue;
+      m.wcd[k] -= dt;
+      if (d > Wp.range || S.land != null) continue;
+      if (m.wcd[k] > 0) { if (m.wcd[k] <= 0.22) m.bossWindup = true; continue; }
+      M.bossStrike(m.parts);
       m.wcd[k] = Wp.cd * (0.85 + Math.random() * 0.3); RT.combatT = R.t;
       const from = new T.Vector3(); (mt || m.parts.g).getWorldPosition(from); from.y += 0.8;
       const fly = d / (k === 'missile' ? 40 : 60), to = V(b.x + bvx * fly, 1, b.z + bvz * fly);
@@ -870,7 +876,7 @@ function monTick(L, m, dt) {
     else {
       m.cd -= dt; m.yaw = Math.atan2(-dx, -dz);
       if (m.cd <= 0) {
-        m.cd = B.cd; m.atk = 1;
+        m.cd = B.cd; m.atk = 1; M.bossStrike(m.parts);
         if (useC) {   // 打伴侶
           const cs = compStats(); m.hitComp = true;
           if (Math.random() * 100 < cs.dodge) R.float(t('閃開！'), V(C.x, 2.8, C.z), 'loot');
@@ -896,7 +902,7 @@ function monTick(L, m, dt) {
   }
   if (vx || vz) { const c = W.clampIn(L.isl, m.x + vx * dt, m.z + vz * dt, 0.9); m.x = c.x; m.z = c.z; m.yaw = Math.atan2(-vx, -vz); }
   const g = m.parts.g; g.position.set(m.x, W.groundY(L.isl, m.x, m.z) + (B.fly ? 2.4 + Math.sin(R.t * 3 + m.face) * 0.4 : 0), m.z); g.rotation.y = m.yaw || 0;
-  M.animMon(m.parts, m.t, R.t + m.face, !!(vx || vz), m.atk);
+  M.animMon(m.parts, m.t, R.t + m.face, !!(vx || vz), m.atk, m.aggro && dp <= m.r + 0.9 && m.cd <= 0.22);
 }
 function dogTick(L, dt) {
   const P = RT.p, dg = RT.dog, isl = L.isl;
