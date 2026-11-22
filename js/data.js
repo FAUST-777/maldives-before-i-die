@@ -349,6 +349,14 @@ Object.assign(D.SEA, {
   piratequeen: { n: '海盜女王虛影', boss: true, hp: 13200, dmg: 76, cd: 1.8, spd: 8, r: 8, drops: { metal: [450, 680], gold: [200, 330] }, loot: ['kingring', 'moonlight', 'tachi'] },
 });
 D.EXTRA_SEA_BOSSES = { 3: 'nessie', 4: 'kraken', 5: 'piratequeen' };
+// 第五圈保留兩艘巡航船、海蛇與女王；把重複的兩隻移出，保留存檔 ID。
+D.SEA_BOSS_RELOCATIONS = { 5: 2, 6: 3 };
+D.SEA_BOSS_ADDITIONS = {
+  1: ['whitewhale', 'nautilus', 'whitewhale', 'nessie'],
+  2: ['whitewhale', 'nessie'],
+  3: ['whitewhale'],
+  4: ['nessie'],
+};
 D.SEA_BOSS_SCALE = 1.7;
 // 貼圖尺寸（寬、高）、水中貼圖中心偏移；陸上貼圖以腳底為基準。
 D.BOSS_ART = {

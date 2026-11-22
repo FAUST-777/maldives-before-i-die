@@ -178,6 +178,32 @@ W.gen = function () {
       break;
     }
   });
+
+  // 最後再補齊各圈，保持原有島嶼、地標和 Boss ID 不變。
+  const bossRng = rng(47021);
+  function bossPosition(ring, ignoreId) {
+    const inner = ring === 1 ? 270 : D.RINGS[ring - 2] + 65;
+    const outer = (D.RINGS[ring - 1] || maxD) - 65;
+    const spacing = ring === 1 ? 210 : 280;
+    for (let attempt = 0; attempt < 600; attempt++) {
+      const a = bossRng() * Math.PI * 2, d = inner + bossRng() * (outer - inner);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (W.islands.some(i => Math.hypot(i.x - x, i.z - z) < i.r + 85)) continue;
+      if (W.seaBoss.some(b => b.id !== ignoreId && Math.hypot(b.x - x, b.z - z) < spacing)) continue;
+      if (W.landmarks.some(l => Math.hypot(l.x - x, l.z - z) < 145)) continue;
+      if (Math.hypot(x - W.MAL.x, z - W.MAL.z) < 450) continue;
+      return { x, z };
+    }
+    throw new Error('Could not place a large sea boss in ring ' + ring);
+  }
+  for (const [id, ring] of Object.entries(D.SEA_BOSS_RELOCATIONS)) {
+    const boss = W.seaBoss[Number(id)];
+    Object.assign(boss, bossPosition(ring, boss.id), { ring });
+  }
+  for (const [key, types] of Object.entries(D.SEA_BOSS_ADDITIONS)) {
+    const ring = Number(key);
+    for (const t of types) W.seaBoss.push({ id: W.seaBoss.length, t, ring, ...bossPosition(ring) });
+  }
 };
 W.gen();
 })();
