@@ -237,15 +237,49 @@ M.boat = function (ship) {
     const n = L.missile >= 3 ? 6 : 4;
     for (let k = 0; k < n; k++) box(t, 0.18, 0.18, 0.04, (K.missile || 0) >= 2 ? glow(W3.glow) : '#222', -0.36 + (k % (n / 2)) * (0.72 / (n / 2 - 1)), 0.18 + Math.floor(k / (n / 2)) * 0.24, -0.51);
   }
+  if (L.missile2 > 0) {
+    const W4 = sty('missile2'), t = new T.Group();
+    t.position.set(-1.2, 0.9, 2.9); g.add(t); mounts.missile2 = t;
+    box(t, 0.92, 0.22, 1.18, W4.hull, 0, 0.1, 0);
+    for (const x of [-0.26, 0.26]) for (const z of [-0.32, 0.32]) {
+      cyl(t, 0.165, 0.19, 0.72, W4.metal, x, 0.52, z, 8);
+      cyl(t, 0.11, 0.11, 0.026, glow(W4.glow), x, 0.89, z, 8);
+    }
+  }
   return { g, mounts, seat: { player: new T.Vector3(0.1, 0.86, 0.2), dog: new T.Vector3(-0.95, 0.86, -0.9), cat: new T.Vector3(0.95, 0.86, -2.0) } };
 };
+
+// 共用貼圖，怪物各自保有動畫影格與材質。
+const pixelTextures = new Map();
+M.pixelTextures = function (id) {
+  if (pixelTextures.has(id)) return pixelTextures.get(id);
+  const textures = (G.PIXEL_ART[id] || []).map(uri => {
+    const tex = new T.TextureLoader().load(uri);
+    tex.magFilter = tex.minFilter = T.NearestFilter;
+    tex.generateMipmaps = false; tex.colorSpace = T.SRGBColorSpace;
+    return tex;
+  });
+  pixelTextures.set(id, textures);
+  return textures;
+};
+function bossSprite(parts, type) {
+  const [width, height, seaCenter] = D.BOSS_ART[type];
+  const scale = seaCenter == null ? 1 : D.SEA_BOSS_SCALE, w = width * scale, h = height * scale;
+  const textures = M.pixelTextures(type);
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map: textures[0], alphaTest: 0.5 }));
+  const y = seaCenter ?? h / 2;
+  sprite.position.y = y; sprite.scale.set(w, h, 1);
+  parts.g.add(sprite);
+  parts.pixelBoss = { sprite, textures, y, sea: seaCenter != null };
+  parts.spriteTop = y + h / 2;
+}
 
 // ---------------- 怪物 ----------------
 M.mon = function (type, lv) {
   const g = new T.Group(), body = new T.Group(); g.add(body);
   const parts = { g, body, anim: [] };
   if (type === 'pirate') { // 第 13 輪：海盜船＝鬼盜船款滿配船隻，放大，加黑帆骷髏旗
-    const L = {}, K = {}; D.SHIP_SLOTS.forEach(k => { L[k] = k === 'hull' ? 5 : 4; K[k] = 3; });
+    const L = {}, K = {}; D.SHIP_SLOTS.forEach(k => { L[k] = k === 'missile2' ? 0 : k === 'hull' ? 5 : 4; K[k] = 3; });
     const bt = M.boat({ lv: L, look: K }); body.add(bt.g); body.scale.setScalar(1.45); parts.mounts = bt.mounts;
     cyl(body, 0.12, 0.16, 7, '#2a2024', 0, 4.2, -0.6, 6);
     const sail = box(body, 3.6, 3.2, 0.06, '#1b171d', 0, 4.8, -0.6); sail.rotation.y = 0.12;
@@ -253,8 +287,11 @@ M.mon = function (type, lv) {
     for (const x of [-0.17, 0.17]) add(body, sgeo(0.09), basic('#ff3a3a'), x, 5.05, -1.08);
     const bn = box(body, 1.2, 0.14, 0.05, '#ece6d8', 0, 4.4, -0.66); bn.rotation.z = 0.5; const bn2 = box(body, 1.2, 0.14, 0.05, '#ece6d8', 0, 4.4, -0.66); bn2.rotation.z = -0.5;
     const fl = box(body, 1.1, 0.7, 0.03, '#111', 0.6, 7.6, -0.6); fl.rotation.y = 0.3;
+    body.visible = false;  // 保留三種武器的世界座標，外觀改用像素帆船。
+    bossSprite(parts, type);
     return parts;
   }
+  if (D.BOSS_ART[type]) { bossSprite(parts, type); return parts; }
   if (type === 'crab') {
     const c = lv >= 3 ? '#8a2a4a' : '#c8432b';
     box(body, 1.1, 0.42, 0.8, c, 0, 0.45, 0);
@@ -416,7 +453,13 @@ function newMon(type, body, parts) {
   }
 }
 M.animMon = function (p, type, t, moving, atk) {
-  if (type === 'pirate') return;
+  if (p.pixelBoss) {
+    const { sprite, textures, y, sea } = p.pixelBoss;
+    sprite.material.map = textures[Math.floor(t * 6) % textures.length];
+    sprite.position.y = y + Math.sin(t * (sea ? 2 : 6)) * (sea ? 0.14 : moving ? 0.15 : 0.06);
+    sprite.material.rotation = Math.sin(t * 2) * (sea ? 0.035 : 0.015) - atk * 0.05;
+    return;
+  }
   if (p.heads) p.heads.forEach((n, i) => { n.rotation.x = Math.sin(t * 2 + i) * 0.25 - (atk > 0 ? atk * 0.6 : 0); });
   if (['clamspider', 'runbird', 'octo', 'skelpirate', 'mutant', 'werewolf', 'cyclops', 'deathknight', 'pirateking', 'lavagolem'].includes(type)) {
     p.anim.forEach((l, i) => { l.rotation.x = (p.arms && p.arms.includes(l) && atk > 0) ? -1.8 * atk : moving ? Math.sin(t * 9 + i * Math.PI) * 0.6 : 0; });

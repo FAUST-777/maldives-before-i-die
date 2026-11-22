@@ -163,6 +163,21 @@ W.gen = function () {
   { const R3 = rng(52031), cand = W.islands.filter(i => !i.starter && !i.goal && i.ring >= 1 && i.ring <= 4 && !i.ruin && !i.diesel && !i.boss && !i.merchant && i.r >= 14);
     const isl = cand[Math.floor(R3() * cand.length)];
     if (isl) { const p = clearSpot(isl, R3, 0.15, 6); isl.teacher = true; isl.npc = { x: p.x, z: p.z }; } }
+  // 新 Boss 使用獨立亂數，保留舊島嶼位置、世界種子及既有 Boss 存檔 ID。
+  const extra = rng(67183);
+  Object.entries(D.EXTRA_SEA_BOSSES).forEach(([key, t]) => {
+    const ring = Number(key), r0 = D.RINGS[ring - 2], r1 = D.RINGS[ring - 1] || maxD;
+    for (let attempt = 0; attempt < 300; attempt++) {
+      const a = extra() * Math.PI * 2, d = r0 + 80 + extra() * (r1 - r0 - 160);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (W.islands.some(i => Math.hypot(i.x - x, i.z - z) < i.r + 90)) continue;
+      if (W.seaBoss.some(b => Math.hypot(b.x - x, b.z - z) < 300)) continue;
+      if (W.landmarks.some(l => Math.hypot(l.x - x, l.z - z) < 150)) continue;
+      if (Math.hypot(x - W.MAL.x, z - W.MAL.z) < 450) continue;
+      W.seaBoss.push({ id: W.seaBoss.length, t, ring, x, z });
+      break;
+    }
+  });
 };
 W.gen();
 })();

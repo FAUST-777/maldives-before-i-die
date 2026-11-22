@@ -4,11 +4,13 @@
 window.G = window.G || {};
 (function () {
 const G = window.G;
-G.LANGS = [{ id: 'zh-TW', n: '繁體中文' }, { id: 'en', n: 'English' }, { id: 'zh-CN', n: '简体中文' }];
+G.LANGS = [{ id: 'zh-TW', n: '繁體中文' }, { id: 'zh-CN', n: '简体中文' }, { id: 'en', n: 'English' }, { id: 'ja', n: '日本語' }, { id: 'ko', n: '한국어' }];
 G.I18N = G.I18N || {};
 function detect() {
   const nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
   if (/^zh/i.test(nav)) return /(TW|HK|MO|Hant)/i.test(nav) ? 'zh-TW' : 'zh-CN';
+  if (/^ja(?:-|$)/i.test(nav)) return 'ja';
+  if (/^ko(?:-|$)/i.test(nav)) return 'ko';
   return 'en';
 }
 let lang = null;
@@ -17,9 +19,9 @@ G.lang = G.LANGS.some(l => l.id === lang) ? lang : detect();
 G.t = function (s, p) {
   if (s == null) return '';
   let r = G.lang === 'zh-TW' ? s : (G.I18N[G.lang] || {})[s];
-  if (r == null) r = s;
+  if (r == null) r = (G.lang === 'ja' || G.lang === 'ko' ? G.I18N.en?.[s] : null) ?? s;
   if (p) r = r.replace(/\{(\w+)\}/g, (m, k) => (p[k] == null ? m : p[k]));
   return r;
 };
-document.documentElement.lang = G.lang === 'en' ? 'en' : G.lang === 'zh-CN' ? 'zh-Hans' : 'zh-Hant';
+document.documentElement.lang = G.lang;
 })();

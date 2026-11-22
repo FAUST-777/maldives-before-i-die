@@ -20,7 +20,7 @@ function newSave() {
     time: 7 * 60, weather: { k: 'sun', left: 300 }, hp: 100, sup: 85, mood: 80, lv: 1, xp: 0,
     inv: { can: 3, water: 4 }, gear: Object.assign({ head: null, acc: null }, D.START_GEAR), own: { cutter: 1, tee: 1, slippers: 1 }, rod: false,
     skills: { dodge: 0, spin: 0, wave: 0 }, flagSt: Object.assign({}, D.FLAG_DEFAULT), bossT: {}, mkt: null, shop: null,
-    ship: { lv: { hull: 1, bow: 1, engine: 1, cabin: 1, cannon: 0, harpoon: 0, missile: 0 }, look: { hull: 0, bow: 0, engine: 0, cabin: 0, cannon: 0, harpoon: 0, missile: 0 }, hp: 240 },
+    ship: { lv: { hull: 1, bow: 1, engine: 1, cabin: 1, cannon: 0, harpoon: 0, missile: 0, missile2: 0 }, look: { hull: 0, bow: 0, engine: 0, cabin: 0, cannon: 0, harpoon: 0, missile: 0, missile2: 0 }, hp: 240 },
     boat: { x: 0, z: 0, yaw: 0 }, ring: 1,
     land: null, px: 0, pz: 0, landAt: null,
     isl: {}, lore: [], seen: [0], tut: 0, tutHide: false, sunsetDay: 0,
@@ -95,7 +95,7 @@ function shipStats() {
   const L = S.ship.lv, H = D.SHIP;
   return {
     hp: H.hull.hp[L.hull] + H.cabin.hp[L.cabin], def: H.hull.def[L.hull] + H.bow.def[L.bow], speed: H.engine.speed[L.engine], ram: H.bow.ram[L.bow], mood: H.cabin.mood[L.cabin],
-    atk: ['cannon', 'harpoon', 'missile'].reduce((a, k) => a + H[k].dmg[L[k]], 0),
+    atk: D.SHIP_WEAPONS.reduce((a, k) => a + H[k].dmg[L[k]], 0),
   };
 }
 const maxHp = () => stats().maxHp;
@@ -231,7 +231,7 @@ function spawnMon(L, d, i) {
   const B = D.MON[d.t], lv = L.isl.lv, boss = !!B.boss, mul = boss ? { hp: 1, dmg: 1 } : D.lvMul(lv), parts = M.mon(d.t, lv);
   const m = { i, t: d.t, boss, x: d.x, z: d.z, hx: d.x, hz: d.z, hp: Math.round(B.hp * mul.hp), max: Math.round(B.hp * mul.hp), dmg: Math.round(B.dmg * mul.dmg), r: B.r, cd: 0, atk: 0, aggro: false, wt: 0, wx: d.x, wz: d.z, parts, face: Math.random() * 6 };
   const sc = boss ? B.scale : 1 + (lv - 1) * 0.08;
-  const bar = M.bar(boss ? 3.2 : 1.4, boss ? '#ff2d6a' : '#ff4d4d'); bar.position.y = MON_H[d.t] * sc + (B.fly ? 2.4 : 0) + 0.2; bar.visible = boss; parts.g.add(bar); R.bars.add(bar); m.bar = bar;
+  const bar = M.bar(boss ? 3.2 : 1.4, boss ? '#ff2d6a' : '#ff4d4d'); bar.position.y = (parts.spriteTop ?? MON_H[d.t] * sc) + (B.fly ? 2.4 : 0) + 0.2; bar.visible = boss; parts.g.add(bar); R.bars.add(bar); m.bar = bar;
   parts.g.userData.pick = { kind: 'mon', m };
   const lab = M.label(boss ? `👑 BOSS ${t(B.n)}` : `Lv${lv} ${t(B.n)}`, { h: boss ? 0.9 : 0.5, color: boss ? '#ffd0e0' : '#fff' }); lab.position.y = bar.position.y + (boss ? 0.8 : 0.45); parts.g.add(lab);
   L.g.add(parts.g);
@@ -578,12 +578,12 @@ function reel() {
 }
 
 // ---------------- 海怪＋海上 BOSS＋船載武器 ----------------
-const SEA_Y = { pirate: -0.2, shark: -0.15, squid: -1.0, serpent: 0, whitewhale: -0.4, nautilus: -1.4, hydra: -0.5, jelly: -0.3, angler: -0.5, isopod: -0.5 };
+const SEA_Y = { pirate: -0.2, shark: -0.15, squid: -1.0, serpent: 0, whitewhale: 0.2, nautilus: -1.4, hydra: -0.5, jelly: -0.3, angler: -0.5, isopod: -0.5 };
 const SEA_BAR = { pirate: 12, shark: 3, squid: 5.5, serpent: 3, whitewhale: 3.6, nautilus: 6.2, hydra: 7.5, jelly: 3, angler: 3.2, isopod: 2.6 };
 function makeSea(tp, x, z, lv, sid) {
   const B = D.SEA[tp], boss = !!B.boss, mul = boss ? { hp: 1, dmg: 1 } : D.lvMul(lv), parts = M.mon(tp, lv);
-  const m = { t: tp, boss, sid, x, z, hp: Math.round(B.hp * mul.hp), max: Math.round(B.hp * mul.hp), dmg: Math.round(B.dmg * mul.dmg), r: B.r, cd: 1, aggro: boss, parts, yaw: 0, wx: x, wz: z, wt: 0, ph: Math.random() * 6 };
-  const bar = M.bar(boss ? 4.5 : 2.4, boss ? '#ff2d6a' : '#ff4d4d'); bar.position.y = SEA_BAR[tp]; bar.visible = boss; parts.g.add(bar); R.bars.add(bar); m.bar = bar;
+  const m = { t: tp, boss, sid, x, z, hp: Math.round(B.hp * mul.hp), max: Math.round(B.hp * mul.hp), dmg: Math.round(B.dmg * mul.dmg), r: B.r * (boss ? D.SEA_BOSS_SCALE : 1), cd: 1, aggro: boss, parts, yaw: 0, wx: x, wz: z, wt: 0, ph: Math.random() * 6 };
+  const bar = M.bar(boss ? 4.5 : 2.4, boss ? '#ff2d6a' : '#ff4d4d'); bar.position.y = parts.spriteTop == null ? SEA_BAR[tp] : parts.spriteTop + 0.4; bar.visible = boss; parts.g.add(bar); R.bars.add(bar); m.bar = bar;
   const lab = M.label(boss ? `👑 BOSS ${t(B.n)}` : `Lv${lv} ${t(B.n)}`, { h: boss ? 1.1 : 0.7, color: boss ? '#ffd0e0' : '#fff' }); lab.position.y = bar.position.y + (boss ? 1 : 0.6); parts.g.add(lab);
   parts.g.userData.pick = { kind: 'sea', m }; R.add(parts.g); R.picks.add(parts.g);
   RT.sea.push(m);
@@ -640,7 +640,7 @@ function seaTick(dt) {
     if ((vx || vz) && m.t !== 'pirate') m.yaw = Math.atan2(-vx, -vz);
     if (m.aggro && d <= m.r + 3.4) m.yaw = Math.atan2(-dx, -dz);
     const g = m.parts.g, w = W.wave(m.x, m.z, R.t);
-    g.position.set(m.x, w + SEA_Y[m.t] + (m.t === 'squid' ? Math.sin(R.t * 2 + m.ph) * 0.4 : 0), m.z); g.rotation.y = m.yaw;
+    g.position.set(m.x, w + (SEA_Y[m.t] ?? -0.15) + (m.t === 'squid' ? Math.sin(R.t * 2 + m.ph) * 0.4 : 0), m.z); g.rotation.y = m.yaw;
     if (m.t === 'serpent') {
       const P = m.parts, ph = R.t * 3 + m.ph;
       P.head.position.set(0, 2 + Math.sin(ph) * 0.8, 0);
@@ -675,7 +675,7 @@ function pirateTick(m, B, d, dx, dz, dt, ss) {
         S.ship.hp = Math.max(0, S.ship.hp - dmg); RT.combatT = R.t; R.float(`-${dmg}`, V(S.boat.x, 3, S.boat.z), 'hurt');
         if (Wp.slow) { RT.boat.spd *= Wp.slow; hint(t('🪝 被海盜的魚叉勾住了！')); }
         if (S.ship.hp <= 0) sink();
-      }, 'white');
+      });
     }
   }
   let dy = Math.atan2(-vx, -vz) - m.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.yaw += Math.max(-dt * 1.5, Math.min(dt * 1.5, dy));
@@ -692,7 +692,7 @@ function sink() {
 function weaponsTick(dt) {
   if (S.land != null) return;
   const b = S.boat, bt = RT.boat;
-  for (const k of ['harpoon', 'cannon', 'missile']) {
+  for (const k of D.SHIP_WEAPONS) {
     const lv = S.ship.lv[k]; if (!lv) continue;
     const W2 = D.SHIP[k], range = W2.range; bt.cds[k] = (bt.cds[k] || 0) - dt;
     const inR = m => m && m.hp > 0 && Math.hypot(m.x - b.x, m.z - b.z) <= range + m.r;
@@ -705,9 +705,24 @@ function weaponsTick(dt) {
     const from = new T.Vector3(); (mt || MD.boat.g).getWorldPosition(from); from.y += 0.6;
     const to = V(tg.x, (tg.parts.g.position.y || 0) + 1, tg.z), target = tg, dmg = W2.dmg[lv];
     const boom = (d, big) => () => { if (target.hp > 0 && RT.sea.includes(target)) hurtSea(target, d); R.burst(to, k === 'harpoon' ? '#c8ccd2' : '#ff9a3a', big ? 16 : 6, big ? 9 : 5); };
-    if (k === 'missile') {   // 第 19 輪：連續發射 4 顆（只是動畫，每顆傷害 ÷4，總傷害不變）
+    if (k === 'missile2') {
+      const targetAt = i => {
+        if (S.land != null) return null;
+        if (inR(target) && RT.sea.includes(target)) return target;
+        const candidates = RT.sea.filter(inR);
+        return candidates.length ? candidates[i % candidates.length] : null;
+      };
+      R.clusterShot(from, to, i => {
+        const m = targetAt(i);
+        return m ? V(m.x, m.parts.g.position.y + 1, m.z) : null;
+      }, (i, point) => {
+        const m = targetAt(i);
+        if (m && Math.hypot(m.x - point.x, m.z - point.z) < m.r + 1) hurtSea(m, Math.floor(dmg / 5) + (i < dmg % 5 ? 1 : 0));
+        R.burst(point, '#74e4ed', 7, 5);
+      });
+    } else if (k === 'missile') {   // 第 19 輪：連續發射 4 顆（只是動畫，每顆傷害 ÷4，總傷害不變）
       const d4 = Math.max(1, Math.round(dmg / 4));
-      for (let i = 0; i < 4; i++) setTimeout(() => { const f2 = from.clone(); f2.x += (i - 1.5) * 0.25; R.shot(f2, to.clone().add(V((i - 1.5) * 0.6, 0, (i % 2 - 0.5) * 0.6)), k, boom(d4, i === 3), 'white'); }, i * 140);
+      for (let i = 0; i < 4; i++) setTimeout(() => { const f2 = from.clone(); f2.x += (i - 1.5) * 0.25; R.shot(f2, to.clone().add(V((i - 1.5) * 0.6, 0, (i % 2 - 0.5) * 0.6)), k, boom(d4, i === 3)); }, i * 140);
     } else R.shot(from, to, k, boom(dmg, false));
   }
 }

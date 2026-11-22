@@ -287,43 +287,69 @@ R.rainbow = function (a) {
   rainbowG.position.set(R.cam.tx - Math.sin(R.cam.yaw) * 280, -20, R.cam.tz - Math.cos(R.cam.yaw) * 280); rainbowG.rotation.y = R.cam.yaw;
   rainbowG.children.forEach(m => { m.material.opacity = 0.45 * a; });
 };
-// 投射物：從 a 飛到 b，到了呼叫 hit
-// 第 18 輪：飛彈改用「星際貨運」的飛彈造型（蜂群／生化／鑽地／炸雞），彈道先垂直升空、再斜斜俯衝打目標，尾巴有煙
-const MIS_TEX = {}, MIS_TRAIL = { s_bio: '#7cff4f', s_drill: '#ff9a3c', s_chick: '#ffd23f', s_swarm: '#dfe6ee', white: '#f2f2f2' };
-function misTex(id) {
-  if (MIS_TEX[id]) return MIS_TEX[id];
-  const cv = document.createElement('canvas'); cv.width = 48; cv.height = 24; const c = cv.getContext('2d'); c.translate(24, 12); c.scale(2.6, 2.6);
-  const F = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-  if (id === 's_bio') { F('#05080a', -6, -2.5, 13, 5); F('#d6ffb8', -5, -1.5, 9, 3); F('#ff3b3b', -2, -1.5, 2, 3); F('#7cff4f', 4, -1.5, 3, 3); F('#3c8a2a', -6, -3.5, 3, 2); F('#3c8a2a', -6, 1.5, 3, 2); }
-  else if (id === 's_drill') { F('#05080a', -7, -3, 13, 6); F('#8f9aa6', -6, -2, 8, 4); F('#ff9a3c', -6, -2, 2, 4); c.fillStyle = '#c9d2db'; c.beginPath(); c.moveTo(2, -3); c.lineTo(9, 0); c.lineTo(2, 3); c.fill(); F('#3b3f48', 4, -1, 1, 2); F('#55606c', -7, -4, 3, 2); F('#55606c', -7, 2, 3, 2); }
-  else if (id === 's_chick') { F('#f4f0e6', -7, -1, 5, 2); F('#f4f0e6', -8, -2, 2, 1.5); F('#f4f0e6', -8, 0.5, 2, 1.5); c.fillStyle = '#05080a'; c.beginPath(); c.ellipse(1, 0, 5.5, 3.6, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#c8792a'; c.beginPath(); c.ellipse(1, 0, 4.6, 2.8, 0, 0, Math.PI * 2); c.fill(); F('#f0b25a', -1, -2, 4, 1); }
-  else { F('#05080a', -6.5, -2.5, 14, 5); F('#f4f6f8', -5.5, -1.6, 9, 3.2); F('#c8ccd2', -5.5, 0.6, 9, 1); F('#e8202a', 3.5, -1.6, 3.5, 3.2); F('#ff5a5a', 3.5, -1.6, 2, 1); F('#05080a', 7, -0.8, 1, 1.6); F('#c8ccd2', -6.5, -3.5, 3, 1.5); F('#c8ccd2', -6.5, 2, 3, 1.5); }   // 第 19 輪：白色彈身＋紅色彈頭
-  const tx = new T.CanvasTexture(cv); tx.magFilter = T.NearestFilter; tx.minFilter = T.NearestFilter; tx.generateMipmaps = false; tx.colorSpace = T.SRGBColorSpace;
-  return (MIS_TEX[id] = tx);
-}
 const pA = new T.Vector3(), pB = new T.Vector3();
-function missileShot(a, b, mis, hit) {
-  const id = mis || 'white', spr = new T.Sprite(new T.SpriteMaterial({ map: misTex(id), transparent: true, alphaTest: 0.5, depthWrite: true, fog: false }));   // 第 19 輪：alphaTest＋不吃霧＋畫在最上層，修正飛彈變透明
-  spr.renderOrder = 20; spr.scale.set(2.2, 1.1, 1); spr.position.copy(a); R.scene.add(spr);
-  const dist = a.distanceTo(b), H = 6 + dist * 0.18, apex = new T.Vector3(a.x + (b.x - a.x) * 0.06, a.y + H, a.z + (b.z - a.z) * 0.06);
-  const dur = 0.5 + dist / 34, at = q => {   // 前 30% 垂直升空，之後斜斜俯衝
-    if (q < 0.3) { const u = q / 0.3, e = 1 - (1 - u) * (1 - u); return new T.Vector3(a.x + (apex.x - a.x) * e, a.y + (apex.y - a.y) * e, a.z + (apex.z - a.z) * e); }
-    const v = (q - 0.3) / 0.7, e = v * v * 0.6 + v * 0.4; return new T.Vector3(apex.x + (b.x - apex.x) * e, apex.y + (b.y - apex.y) * e, apex.z + (b.z - apex.z) * e);
-  };
-  let tt = 0, puffT = 0;
-  R.fx.push({ o: spr, t: dur + 0.05, upd: (dt, f) => {
-    tt += dt; const k = Math.min(1, tt / dur), p = at(k), q = at(Math.max(0, k - 0.02));
-    spr.position.copy(p);
-    pA.copy(q).project(camera); pB.copy(p).project(camera); if (pB.distanceToSquared(pA) > 1e-10) spr.material.rotation = Math.atan2(pB.y - pA.y, (pB.x - pA.x) * (camera.aspect || 1));   // 螢幕上的飛行方向
+function missileEffect(id, p, w, h, ttl) {
+  const o = new T.Sprite(new T.SpriteMaterial({
+    map: M.pixelTextures(id)[0], transparent: true, alphaTest: 0.12, depthWrite: false, fog: false,
+  }));
+  o.renderOrder = id === 'smoke' ? 18 : 20; o.scale.set(w, h, 1); o.position.copy(p);
+  R.scene.add(o);
+  if (ttl) R.fx.push({ o, t: ttl, upd: (dt, f) => {
+    const age = 1 - Math.max(0, f.t) / ttl;
+    o.material.opacity = 1 - age;
+    o.scale.set(w * (1 + age), h * (1 + age), 1);
+    if (f.t <= 0) o.material.dispose();
+  } });
+  return o;
+}
+function missileFlight(id, from, w, h, dur, sample, done) {
+  const o = missileEffect(id, from, w, h), prev = from.clone();
+  let elapsed = 0, puffT = 0;
+  R.fx.push({ o, t: dur + 0.1, upd: (dt, f) => {
+    elapsed += dt;
+    const k = Math.min(1, elapsed / dur), p = sample(k);
+    pA.copy(prev).project(camera); pB.copy(p).project(camera);
+    if (pB.distanceToSquared(pA) > 1e-10) o.material.rotation = Math.atan2(pB.y - pA.y, (pB.x - pA.x) * camera.aspect);
+    o.position.copy(p);
     puffT -= dt;
-    if (puffT <= 0) { puffT = 0.035; const pf = new T.Sprite(new T.SpriteMaterial({ color: MIS_TRAIL[id] || '#dfe6ee', transparent: true, opacity: 0.6, depthWrite: false })); pf.scale.setScalar(0.45); pf.position.copy(q); R.scene.add(pf);
-      R.fx.push({ o: pf, t: 0.5, upd: (d2, g) => { pf.material.opacity = Math.max(0, g.t / 0.5) * 0.6; pf.scale.setScalar(0.45 + (0.5 - g.t) * 1.2); if (g.t <= d2) pf.material.dispose(); } }); }
-    if (k >= 1 && !f.done) { f.done = true; f.t = 0; spr.visible = false; setTimeout(() => spr.material.dispose(), 500); if (hit) hit(); }
+    if (puffT <= 0) {
+      puffT = 0.045;
+      missileEffect('smoke', prev, h * 0.8, h * 0.65, 0.42);
+    }
+    prev.copy(p);
+    if (k >= 1) {
+      f.t = 0; o.material.dispose();
+      if (done) done(p);
+    }
   } });
 }
-// 投射物：從 a 飛到 b，到了呼叫 hit（mis＝飛彈造型，只有 missile 用）
-R.shot = function (a, b, kind, hit, mis) {
-  if (kind === 'missile') { missileShot(a, b, mis, hit); return; }
+function missileShot(a, b, hit) {
+  const dist = a.distanceTo(b), H = 6 + dist * 0.18;
+  const apex = a.clone().lerp(b, 0.06); apex.y = a.y + H;
+  missileFlight('missile', a, 3.4, 1.35, 0.5 + dist / 34, k => {
+    if (k < 0.3) return a.clone().lerp(apex, 1 - (1 - k / 0.3) ** 2);
+    const v = (k - 0.3) / 0.7;
+    return apex.clone().lerp(b, v * v * 0.6 + v * 0.4);
+  }, hit);
+}
+R.clusterShot = function (from, fallback, locate, hit) {
+  const apex = from.clone(); apex.y += 16;
+  missileFlight('carrier', from, 4.4, 1.7, 0.65, k => from.clone().lerp(apex, k * k), () => {
+    missileEffect('missileBurst', apex, 5, 5, 0.42);
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2 * Math.PI / 5, arc = new T.Vector3(Math.cos(a) * 9, 3 + i * 0.45, Math.sin(a) * 9);
+      let target = locate(i) || fallback;
+      const duration = 0.75 + Math.min(1.5, apex.distanceTo(target) / 45) + i * 0.045;
+      missileFlight('submissile', apex, 2, 0.8, duration, k => {
+        target = locate(i) || target;
+        return apex.clone().lerp(target, k * k).addScaledVector(arc, Math.sin(Math.PI * k));
+      }, p => hit(i, p));
+    }
+  });
+};
+// 投射物：從 a 飛到 b，到了呼叫 hit。
+R.shot = function (a, b, kind, hit) {
+  if (kind === 'missile') { missileShot(a, b, hit); return; }
   const col = { cannon: '#222', harpoon: '#c8ccd2' }[kind] || '#fff';
   const m = kind === 'harpoon' ? M.box(null, 0.08, 0.08, 1.6, col) : M.add(null, new T.IcosahedronGeometry(0.3, 0), col);
   m.position.copy(a); R.scene.add(m);

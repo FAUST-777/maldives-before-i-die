@@ -768,4 +768,11 @@ G.I18N.en = {
 "💫 {n} 倒下了，{s} 秒後回來": "💫 {n} was knocked out — back in {s}s",
 "🔮 神秘的力量……拿到全部人物裝備和頭飾，船的每個部位都升到最高了！": "🔮 A mysterious power... you got every piece of gear and headwear, and every ship part is maxed out!",
 "🤝 招募了一位伴侶！可以在補給屋改外觀、換裝備": "🤝 You recruited a partner! Change their look and gear at the supply house",
+"克拉肯": "Kraken",
+"尼斯湖水怪": "Loch Ness Monster",
+"海盜女王虛影": "Phantom of the Pirate Queen",
+"飛彈第二組": "Missile Bank II",
+"遠程連發四顆飛彈": "Fires a long-range salvo of four missiles",
+"垂直發射一枚母彈，在空中分裂成五枚追蹤飛彈": "Launches one rocket straight up, then splits into five homing missiles",
+"日本語": "日本語",
 };

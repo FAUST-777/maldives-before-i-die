@@ -122,7 +122,8 @@ D.CRAFT_EXTRA = [
 
 // ---------------- 船隻部件（參考天空裂洞物語的飛空艇紙娃娃）----------------
 // 每個部位：等級（能力值）＋外觀（5 款風格隨意換）。lv 0＝還沒裝（只有武器會是 0）
-D.SHIP_SLOTS = ['hull', 'bow', 'engine', 'cabin', 'cannon', 'harpoon', 'missile'];
+D.SHIP_WEAPONS = ['harpoon', 'cannon', 'missile', 'missile2'];
+D.SHIP_SLOTS = ['hull', 'bow', 'engine', 'cabin', 'cannon', 'harpoon', 'missile', 'missile2'];
 D.SHIP = {
   hull: { n: '船體', i: '🛶', max: 5, hp: [0, 200, 340, 520, 760, 1050], def: [0, 0, 2, 4, 6, 9], d: '船的耐久（HP）與一點防禦' },
   bow: { n: '船首', i: '🔺', max: 5, def: [0, 2, 4, 7, 10, 14], ram: [0, 0, 10, 20, 32, 46], d: '防禦；撞到海怪時的衝撞傷害' },
@@ -130,11 +131,13 @@ D.SHIP = {
   cabin: { n: '甲板房屋', i: '🏠', max: 5, hp: [0, 40, 90, 150, 220, 300], mood: [0, 0, 1, 2, 3, 4], d: 'HP；在船上時情緒慢慢回復（每分鐘）' },
   cannon: { n: '火砲', i: '💣', max: 5, weapon: true, dmg: [0, 40, 60, 85, 115, 150], cd: 1.8, range: 50, d: '射程中等、威力大' },
   harpoon: { n: '魚叉', i: '🎯', max: 5, weapon: true, dmg: [0, 18, 26, 36, 48, 62], cd: 0.9, range: 38, d: '射程短、連射快' },
-  missile: { n: '飛彈', i: '🚀', max: 5, weapon: true, dmg: [0, 140, 200, 270, 350, 450], cd: 4.5, range: 75, d: '射程最遠、裝填慢' },
+  missile: { n: '飛彈', i: '🚀', max: 5, weapon: true, dmg: [0, 140, 200, 270, 350, 450], cd: 4.5, range: 75, d: '遠程連發四顆飛彈' },
+  missile2: { n: '飛彈第二組', i: '🚀', max: 5, weapon: true, dmg: [0, 160, 230, 300, 390, 500], cd: 6, range: 85, d: '垂直發射一枚母彈，在空中分裂成五枚追蹤飛彈' },
 };
 // 升到 lv 要的材料
 D.shipCost = (slot, lv) => {
   const w = D.SHIP[slot].weapon, k = lv * lv;
+  if (slot === 'missile2') return { metal: 85 * k, stone: 30 * k };
   if (slot === 'missile') return { metal: 60 * k, stone: 20 * k };
   if (w) return { metal: 30 * k, wood: 15 * k };
   if (slot === 'engine') return { metal: 35 * k, wood: 10 * k };
@@ -340,6 +343,19 @@ Object.assign(D.SEA, {
   nautilus: { n: '巨大鸚鵡螺', boss: true, hp: 4600, dmg: 38, cd: 2.4, spd: 5, r: 4.5, drops: { metal: [200, 300], stone: [100, 160], gold: [80, 120] }, loot: ['pearl', 'moonlight'] },
   hydra: { n: '九頭海蛇', boss: true, hp: 8200, dmg: 55, cd: 2.0, spd: 7, r: 5.5, drops: { metal: [350, 500], gold: [140, 220], diesel: [1, 1] }, loot: ['hydraboots', 'dantesword', 'tachi'] },
 });
+Object.assign(D.SEA, {
+  kraken: { n: '克拉肯', boss: true, hp: 10400, dmg: 64, cd: 2, spd: 6, r: 8, drops: { metal: [390, 540], gold: [160, 240] }, loot: ['pearl', 'dantesword'] },
+  nessie: { n: '尼斯湖水怪', boss: true, hp: 6100, dmg: 44, cd: 2.3, spd: 6.5, r: 7, drops: { metal: [250, 380], gold: [110, 160] }, loot: ['hydraboots', 'whalecoat'] },
+  piratequeen: { n: '海盜女王虛影', boss: true, hp: 13200, dmg: 76, cd: 1.8, spd: 8, r: 8, drops: { metal: [450, 680], gold: [200, 330] }, loot: ['kingring', 'moonlight', 'tachi'] },
+});
+D.EXTRA_SEA_BOSSES = { 3: 'nessie', 4: 'kraken', 5: 'piratequeen' };
+D.SEA_BOSS_SCALE = 1.7;
+// 貼圖尺寸（寬、高）、水中貼圖中心偏移；陸上貼圖以腳底為基準。
+D.BOSS_ART = {
+  werewolf: [5.4, 5], cyclops: [7.3, 7], deathknight: [5.9, 5.2], lavagolem: [10.5, 10.3], pirateking: [6.4, 5.9],
+  whitewhale: [9.1, 4.94, -3.45], nautilus: [9, 5.47, 3.2], hydra: [11, 6.76, 3.8],
+  pirate: [12, 9.41, 6.7], kraken: [16, 8, 4], nessie: [14, 7.06, 3.7], piratequeen: [16, 13.24, 9.5],
+};
 D.BOSS_SEA = { 2: ['whitewhale'], 3: ['nautilus'], 4: ['hydra', 'whitewhale'], 5: ['hydra', 'nautilus', 'hydra'] };
 D.BOSS_RESPAWN = 900000;   // 15 分鐘
 // 第 13 輪：最後一圈的遊蕩海盜船（繞著馬爾地夫巡航，會用砲、魚叉、飛彈遠距離攻擊）

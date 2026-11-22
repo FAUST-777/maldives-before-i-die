@@ -448,13 +448,13 @@ const BAD = [[0x0, 0x1f], [0x7f, 0x9f], [0x200b, 0x200f], [0x2028, 0x202e], [0x2
 const inR = (cp, r) => r.some(([a, b]) => cp >= a && cp <= b);
 const nameW = n => Array.from(n).reduce((w, ch) => w + (inR(ch.codePointAt(0), WIDE) ? 2 : 1), 0);
 const cleanName = raw => Array.from(String(raw || '').normalize('NFC')).filter(ch => !inR(ch.codePointAt(0), BAD)).join('').trim().replace(/\s+/g, ' ');
-function askName() {
+function askName(focus = true) {
   modal(`<div class="story"><h2>${t('你叫什麼名字？')}</h2><p class="muted">${t('最多 10 個中文字或 20 個英文字')}</p>
     <input id="nameInput" class="text-input" autocomplete="off" placeholder="${esc(t('輸入名字'))}" value="${esc(St().name)}">
     <div class="nrow"><small id="nameErr" class="noc"></small><small id="nameCount" class="muted">0/${NAME_MAX}</small></div>
-    <div class="brow left">${G.LANGS.map(l => `<button class="btn sm ${G.lang === l.id ? 'on' : ''}" data-lang="${l.id}">${l.n}</button>`).join('')}</div>
+    ${languageSelect()}
     <div class="brow"><button class="btn primary big" data-namego>${t('決定')}</button></div></div>`, true);
-  setTimeout(() => { const el = $('#nameInput'); if (el) el.focus(); }, 60);
+  if (focus) setTimeout(() => { const el = $('#nameInput'); if (el) el.focus(); }, 60);
 }
 function submitName() {
   const n = cleanName(($('#nameInput') || {}).value), err = $('#nameErr');
@@ -585,7 +585,7 @@ async function importCheck(code) {
 function settingsModal() {
   const st = G.settings, S = St(), pix = G.R.pix;
   modal(`<h2>⚙ ${t('設定')}</h2>
-    <div class="sgroup"><div class="slabel">🌐 ${t('語言')} Language</div><div class="brow left">${G.LANGS.map(l => `<button class="btn sm ${G.lang === l.id ? 'on' : ''}" data-lang="${l.id}">${l.n}</button>`).join('')}</div></div>
+    <div class="sgroup">${languageSelect()}</div>
     <div class="sgroup"><div class="slabel">🎵 ${t('背景音樂')}</div>
       <div class="wrow"><label class="swl"><input type="checkbox" data-bgmon ${st.bgmOn !== false ? 'checked' : ''}> ${t('開啟')}</label><span>🔊</span><input id="bgmVol" type="range" min="0" max="100" value="${st.bgmVol}" ${st.bgmOn === false ? 'disabled' : ''}><b id="bgmVolN">${st.bgmVol}</b></div>
       <p class="muted small">${t('原創曲，全部用程式即時合成。')}${G.BGM && G.BGM.current() ? '♪ ' + t((G.BGM.SONGS.find(s => s.id === G.BGM.current()) || {}).name || '') : ''}</p></div>
@@ -601,9 +601,15 @@ function settingsModal() {
     <div class="sgroup"><div class="slabel">📄 ${t('關於')}</div><p class="muted small">${t('原創遊戲。人物沿用作者「天空裂洞物語」的人物模組；3D 模型由程式方塊拼成、音樂為程式即時合成，皆可商用。使用 three.js（MIT 授權）。')}</p></div>
     <div class="brow"><button class="btn primary" data-close>${t('關閉')}</button></div>`);
 }
+function languageSelect() {
+  return `<label class="slabel" for="languageSelect">🌐 ${t('語言')}</label>
+    <select class="text-input language-select" id="languageSelect">${G.LANGS.map(l =>
+      `<option value="${l.id}" lang="${l.id}"${G.lang === l.id ? ' selected' : ''}>${l.n}</option>`).join('')}</select>`;
+}
 function setLang(id) {
+  if (!G.LANGS.some(l => l.id === id)) return;
   G.lang = id; G.settings.lang = id; saveSettings();
-  document.documentElement.lang = id === 'en' ? 'en' : id === 'zh-CN' ? 'zh-Hans' : 'zh-Hant';
+  document.documentElement.lang = id;
   actSig = ''; sheetSig = ''; $('#pname').dataset.h = '';
   UI.refresh(); UI.quest();
 }
@@ -622,7 +628,6 @@ document.addEventListener('click', e => {
   if (b.id === 'btnMap' || b.id === 'miniBtn') { UI.mapSel = null; mapModal(); return; }
   if ('close' in d) { closeModal(); return; }
   if ('set' in d) { settingsModal(); return; }
-  if (d.lang) { setLang(d.lang); if ($('#nameInput')) { const v = $('#nameInput').value; askName(); $('#nameInput').value = v; } else settingsModal(); return; }
   if ('namego' in d) { submitName(); return; }
   if (('storynext' in d || 'storyskip' in d) && !UI.story) { closeModal(); return; }
   if ('storynext' in d) { if (UI.story.i >= UI.story.pages.length - 1) storyEnd(); else { UI.story.i++; storyPage(); } return; }
@@ -721,6 +726,18 @@ document.addEventListener('input', e => {
   if (e.target.id === 'bgmVol') { G.settings.bgmVol = +e.target.value; saveSettings(); $('#bgmVolN').textContent = e.target.value; if (G.BGM) G.BGM.update(); }
 });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'languageSelect') {
+    const name = $('#nameInput');
+    setLang(e.target.value);
+    if (name) {
+      askName(false);
+      const input = $('#nameInput');
+      input.value = name.value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    } else settingsModal();
+    $('#languageSelect').focus();
+    return;
+  }
   const d = e.target.dataset || {};
   if ('bgmon' in d) { G.settings.bgmOn = e.target.checked; saveSettings(); const v = $('#bgmVol'); if (v) v.disabled = !e.target.checked; if (G.BGM) G.BGM.update(); }
   if ('savefile' in d && e.target.files[0]) importCheck(await e.target.files[0].text());

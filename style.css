@@ -279,3 +279,5 @@ button.bar::after { content: '▶'; position: absolute; right: 5px; top: 0; font
 /* 第 18 輪：補給屋伴侶、水耕農場 */
 hr.sep { border: 0; border-top: 1px dashed rgba(255,255,255,.18); margin: 10px 0; }
 .chead h4 { margin: 0 0 4px; }
+
+.language-select { display: block; width: min(100%, 260px); margin: 6px 0 12px; }
