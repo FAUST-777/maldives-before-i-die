@@ -3,7 +3,7 @@ window.G = window.G || {};
 (function () {
 const G = window.G, D = G.D, W = G.W, M = G.M, T = THREE;
 const R = G.R = { cam: { yaw: 0.5, pitch: 0.62, dist: 26, tx: 0, ty: 0, tz: 0 }, picks: new Set(), t: 0, night: 0 };
-let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, petals, aurora, seabed, clouds;
+let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, petals, aurora, seabed, clouds, fishSchool;
 const ray = new T.Raycaster(), v2 = new T.Vector2(), tmp = new T.Vector3();
 
 R.init = function (el) {
@@ -32,15 +32,20 @@ R.init = function (el) {
   const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
   stars = new T.Points(sg, new T.PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0 }));
   scene.add(stars);
-  // 雲
-  clouds = new T.Group(); scene.add(clouds);
-  const CR = G.rng(5);
+  // 平面半透明像素雲，貼圖自動面向鏡頭。
+  clouds = new T.Group(); clouds.name = 'sky-clouds'; scene.add(clouds);
+  const CR = G.rng(5), cloudTextures = M.pixelTextures('clouds');
   for (let i = 0; i < 26; i++) {
-    const c = new T.Group(); c.userData.o = { x: CR() * 900 - 450, z: CR() * 900 - 450 }; c.position.y = 70 + CR() * 30;
-    for (let k = 0; k < 4; k++) M.box(c, 14 + CR() * 16, 5 + CR() * 4, 10 + CR() * 12, '#ffffff', k * 9 - 14, CR() * 3, CR() * 8 - 4);
+    const map = cloudTextures[i % cloudTextures.length];
+    const c = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, opacity: 0.58, depthWrite: false }));
+    const width = 56 + CR() * 49;
+    c.scale.set(width, width * G.CLOUD_ASPECTS[i % cloudTextures.length], 1);
+    c.userData.o = { x: CR() * 900 - 450, z: CR() * 900 - 450, speed: 1.8 + CR() * 1.6 };
+    c.position.y = 52 + CR() * 35;
     clouds.add(c);
   }
-  R.cloudMat = M.mat('#ffffff');
+  fishSchool = makeFishSchool();
+  scene.add(fishSchool.group);
   // 雨、雪
   const rp = new Float32Array(1100 * 6);
   for (let i = 0; i < 1100; i++) { const x = Math.random() * 140 - 70, y = Math.random() * 70, z = Math.random() * 140 - 70; rp.set([x, y, z, x + 0.3, y + 1.4, z], i * 6); }
@@ -142,6 +147,63 @@ function driftWeather(effect, cameraPos, dt, time, blossom) {
   }
   pos.needsUpdate = true;
 }
+function makeFishSchool() {
+  // 小魚只有身體與三格尾擺，以像素貼圖繪製。
+  const textures = [false, true].map(left => [-1, 0, 1].map(tail => {
+    const canvas = document.createElement('canvas'); canvas.width = 14; canvas.height = 8;
+    const ctx = canvas.getContext('2d');
+    if (left) { ctx.translate(14, 0); ctx.scale(-1, 1); }
+    ctx.fillStyle = '#62cfd3'; ctx.fillRect(1, 2 + tail, 2, 4); ctx.fillRect(3, 3, 2, 2);
+    ctx.fillStyle = '#cef7e3'; ctx.fillRect(5, 2, 6, 4); ctx.fillRect(6, 1, 3, 1); ctx.fillRect(11, 3, 2, 2);
+    ctx.fillStyle = '#7cc9d7'; ctx.fillRect(5, 5, 6, 1); ctx.fillRect(7, 6, 3, 1);
+    ctx.fillStyle = '#27596f'; ctx.fillRect(10, 3, 1, 1);
+    const tex = new T.CanvasTexture(canvas);
+    tex.magFilter = tex.minFilter = T.NearestFilter;
+    tex.generateMipmaps = false; tex.colorSpace = T.SRGBColorSpace;
+    return tex;
+  }));
+  const group = new T.Group(); group.name = 'underwater-fish-school'; group.visible = false;
+  const material = new T.SpriteMaterial({ map: textures[0][0], transparent: true, depthWrite: false, opacity: 0 });
+  for (let i = 0; i < 11; i++) {
+    const fish = new T.Sprite(material.clone()), size = 1.15 + (i % 4) * 0.14;
+    fish.scale.set(size, size * 8 / 14, 1); fish.renderOrder = 1;
+    group.add(fish);
+  }
+  material.dispose();
+  return { group, textures, next: 5, run: null };
+}
+function swimFish(dt) {
+  const s = fishSchool, c = R.cam;
+  if (!s.run && R.t >= s.next) {
+    const cos = Math.cos(c.yaw), sin = Math.sin(c.yaw), side = Math.random() < 0.5 ? -1 : 1;
+    for (const ahead of [9, 16, -6]) {
+      const x = c.tx - sin * ahead, z = c.tz - cos * ahead;
+      const dx = cos * side, dz = -sin * side;
+      if ([-16, -8, 0, 8, 16].some(d => W.islandAt(x + dx * d, z + dz * d, 7))) continue;
+      s.run = { x, z, dx, dz, side, time: 0, duration: 7 + Math.random() * 3 };
+      s.group.visible = true;
+      break;
+    }
+    if (!s.run) s.next = R.t + 3;
+  }
+  const a = s.run;
+  if (!a) return;
+  a.time += dt;
+  const p = a.time / a.duration;
+  if (p >= 1 || Math.hypot(a.x - c.tx, a.z - c.tz) > 52) {
+    s.group.visible = false; s.run = null; s.next = R.t + 13 + Math.random() * 15;
+    return;
+  }
+  s.group.children.forEach((fish, i) => {
+    const along = -15 + 30 * p - Math.floor(i / 3) * 1.25;
+    const across = (i % 3 - 1) * 1.35 + Math.sin(a.time * 2.5 + i) * 0.34;
+    const x = a.x + a.dx * along - a.dz * across, z = a.z + a.dz * along + a.dx * across;
+    const y = W.wave(x, z, R.t) - (0.95 + (i % 4) * 0.24) + Math.sin(a.time * 3 + i) * 0.14;
+    fish.position.set(x, y, z);
+    fish.material.map = s.textures[a.side < 0 ? 1 : 0][Math.floor(a.time * 10 + i) % 3];
+    fish.material.opacity = Math.min(1, p * 6, (1 - p) * 6);
+  });
+}
 const LAGOON = new T.Color('#2bd0c8');
 R.setEnv = function (hour, wk, nearStorm, lagoon = 0) {
   const k = skyAt(hour);
@@ -166,8 +228,12 @@ R.setEnv = function (hour, wk, nearStorm, lagoon = 0) {
   petals.visible = wk === 'blossom' && nearStorm < 0.3;
   aurora.visible = wk === 'aurora' && R.night > 0.35 && nearStorm < 0.3;
   aurora.material.uniforms.opacity.value = R.night * 0.9;
-  R.cloudMat.color.set(st > 0.5 ? '#9aa3ad' : '#ffffff');
-  clouds.children.forEach((c, i) => { c.visible = i < (st < 0.3 ? 8 : 26); });
+  cA.set(st > 0.5 ? '#b5bfcc' : '#ffffff').lerp(cB.set('#7886b7'), R.night * 0.65);
+  clouds.children.forEach((c, i) => {
+    c.visible = i < (st < 0.3 ? 8 : 26);
+    c.material.color.copy(cA);
+    c.material.opacity = 0.62 - R.night * 0.32 - st * 0.08;
+  });
   W.waveAmp = 1 + st * 0.9;
   stars.position.set(c.tx, 0, c.tz);
   seabed.visible = Math.hypot(c.tx - W.MAL.x, c.tz - W.MAL.z) < 1100;
@@ -189,10 +255,11 @@ R.frame = function (dt, flash) {
   pa.needsUpdate = true;
   // 雲
   clouds.children.forEach(cl => {
-    const o = cl.userData.o; o.x += dt * 3;
+    const o = cl.userData.o; o.x += dt * o.speed;
     const wrap = v => ((v % 900) + 900) % 900 - 450;
     cl.position.x = c.tx + wrap(o.x - c.tx); cl.position.z = c.tz + wrap(o.z - c.tz);
   });
+  swimFish(dt);
   // 雨雪
   if (rain.visible) {
     rain.position.set(c.tx, 0, c.tz);
