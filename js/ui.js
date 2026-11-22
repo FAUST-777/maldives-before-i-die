@@ -273,6 +273,7 @@ function statusPanel() {
   const S = St(), st = gm().stats(), ss = gm().shipStats();
   if (UI.menu === 'ship') return `<div class="sttl">${t('船隻狀態')}</div>
     <div class="srow"><span>${t('速度')}</span><b>${ss.speed}</b></div><div class="srow"><span>${t('船 HP')}</span><b>${Math.ceil(S.ship.hp)} / ${ss.hp}</b></div>
+    <div class="srow"><span>${t('航行維修')}</span><b>${t('每秒 +{n} 船 HP', { n: ss.repair })}</b></div>
     <div class="srow"><span>${t('船防禦')}</span><b>${ss.def}</b></div><div class="srow"><span>${t('船攻擊')}</span><b>${ss.atk}</b></div><div class="srow"><span>${t('衝撞')}</span><b>${ss.ram}</b></div>
     <p class="muted small pad">${gm().atDock() ? t('⚓ 在船塢旁，可以升級') : t('升級要在有船塢的島靠岸；外觀隨時可換')}</p>`;
   return `<div class="sttl">Lv.${S.lv} ${esc(S.name)}</div>
@@ -321,7 +322,7 @@ function menuDetail() {
   }
   if (tab === 'ship') {
     const P = D.SHIP[sel], lv = S.ship.lv[sel], nx = lv + 1, c = nx <= P.max ? D.shipCost(sel, nx) : null, dock = gm().atDock();
-    const line = l => [P.hp ? `HP ${P.hp[l]}` : '', P.def ? `${t('防禦')} ${P.def[l]}` : '', P.ram && P.ram[l] ? `${t('衝撞')} ${P.ram[l]}` : '', P.speed ? `${t('速度')} ${P.speed[l]}` : '', P.mood && P.mood[l] ? t('情緒 +{n}/分', { n: P.mood[l] }) : '', P.dmg ? `${t('攻擊')} ${P.dmg[l]}・${t('射程')} ${P.range}` : ''].filter(Boolean).join('・') || '—';
+    const line = l => [P.hp ? `HP ${P.hp[l]}` : '', P.def ? `${t('防禦')} ${P.def[l]}` : '', P.ram && P.ram[l] ? `${t('衝撞')} ${P.ram[l]}` : '', P.speed ? `${t('速度')} ${P.speed[l]}` : '', P.mood && P.mood[l] ? t('情緒 +{n}/分', { n: P.mood[l] }) : '', P.repair && P.repair[l] ? t('航行維修：每秒 +{n} 船 HP', { n: P.repair[l] }) : '', P.dmg ? `${t('攻擊')} ${P.dmg[l]}・${t('射程')} ${P.range}` : ''].filter(Boolean).join('・') || '—';
     const ss = gm().shipStats();
     return `<p class="shipline small">⚡${t('速度')} ${ss.speed}・❤${t('船 HP')} ${Math.ceil(S.ship.hp)}/${ss.hp}・🛡${t('船防禦')} ${ss.def}・⚔${t('船攻擊')} ${ss.atk}</p><div class="dhead"><div class="dic">${P.i}</div><div><h3>${t(P.n)} ${lv ? 'Lv' + lv : t('（未安裝）')}</h3><div class="muted">${t(P.d)}</div></div></div>
       <div class="lh">${t('外觀（隨時免費換，上面直接看到）')}</div><div class="styles">${D.SHIP_STYLES.map((s, i) => `<button class="sty ${S.ship.look[sel] === i ? 'on' : ''}" data-shiplook="${sel}" data-i="${i}"><i style="background:linear-gradient(135deg,${s.hull} 50%,${s.accent} 50%)"></i>${t(s.n)}</button>`).join('')}</div>

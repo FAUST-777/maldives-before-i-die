@@ -94,7 +94,7 @@ function gainXP(n) {
 function shipStats() {
   const L = S.ship.lv, H = D.SHIP;
   return {
-    hp: H.hull.hp[L.hull] + H.cabin.hp[L.cabin], def: H.hull.def[L.hull] + H.bow.def[L.bow], speed: H.engine.speed[L.engine], ram: H.bow.ram[L.bow], mood: H.cabin.mood[L.cabin],
+    hp: H.hull.hp[L.hull] + H.cabin.hp[L.cabin], def: H.hull.def[L.hull] + H.bow.def[L.bow], speed: H.engine.speed[L.engine], ram: H.bow.ram[L.bow], mood: H.cabin.mood[L.cabin], repair: H.cabin.repair[L.cabin],
     atk: D.SHIP_WEAPONS.reduce((a, k) => a + H[k].dmg[L[k]], 0),
   };
 }
@@ -501,7 +501,7 @@ function boatTick(dt) {
       // 原地旋轉：角度差大就先停下來轉（轉得比較快），對準了才前進
       const pivot = Math.abs(dy) > 0.45, rate = pivot ? 2.4 : 1.4;
       b.yaw += Math.max(-dt * rate, Math.min(dt * rate, dy));
-      const vmax = pivot ? 0 : shipStats().speed * Math.max(0.4, Math.cos(dy));
+      const ship = shipStats(), vmax = pivot ? 0 : ship.speed * Math.max(0.4, Math.cos(dy));
       bt.spd += (Math.min(vmax, d * 1.2 + 1) - bt.spd) * Math.min(1, dt * (pivot ? 4 : 1.2));
       let nx = b.x - Math.sin(b.yaw) * bt.spd * dt, nz = b.z - Math.cos(b.yaw) * bt.spd * dt;
       let blocked = bt.spd > 0.01 && hit(nx, nz);
@@ -513,7 +513,11 @@ function boatTick(dt) {
         if (RT.fuelT <= 0) { RT.fuelT = 3; G.UI && G.UI.fuel(); }
       }
       if (blocked) { bt.dest = null; bt.spd = 0; }
-      else { S.stats.sailed += Math.hypot(nx - b.x, nz - b.z); b.x = nx; b.z = nz; }
+      else {
+        const moved = Math.hypot(nx - b.x, nz - b.z);
+        S.stats.sailed += moved; b.x = nx; b.z = nz;
+        if (moved > 0.0001 && S.ship.hp < ship.hp) S.ship.hp = Math.min(ship.hp, S.ship.hp + ship.repair * dt);
+      }
     }
   } else bt.spd = 0;
   RT.fuelT -= dt;
@@ -735,6 +739,7 @@ function weaponsTick(dt) {
 }
 function bossLoot(B, p) {
   give(rollDrops(B.drops), p);
+  if (B.firstLoot && !S.own[B.firstLoot]) gainEquip([B.firstLoot], p);
   if (B.loot) gainEquip(B.loot, p);
 }
 function hurtSea(m, dmg) {

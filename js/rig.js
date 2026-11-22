@@ -552,14 +552,24 @@ window.G = window.G || {};
         limb(ctx, [0, -6], [0, 6], 3.2, '#7a1f2a');
         cel(ctx, () => poly(ctx, [[-4.4, 8], [4.4, 8], [5.6, 36], [0, 42], [-5.6, 36]]), wc, shade(wc, -55), 0.6, 0.6);
         ctx.fillStyle = shade(wc, -35); ctx.fillRect(-0.7, 10, 1.4, 26);
+        for (let y = 10; y < 34; y += 4) {
+          const edge = 4.4 + (y - 8) * (1.2 / 28);
+          for (const side of [-1, 1]) {
+            cel(ctx, () => poly(ctx, [[side * (edge - 0.4), y], [side * (edge + 2.2), y + 1.6], [side * edge, y + 3]]), '#74ef63', '#215934', 0.35, 0.35);
+          }
+        }
         cel(ctx, () => poly(ctx, [[-7, 5], [7, 5], [6, 8.4], [-6, 8.4]]), '#5a5f68', '#2a2e34', 0.5, 0.5);
         cel(ctx, () => { ctx.beginPath(); ctx.arc(0, 6.6, 3, 0, Math.PI * 2); }, '#ece6d8', '#9a9080', 0.4, 0.4);
         ctx.fillStyle = '#1a1020'; ctx.fillRect(-1.6, 5.8, 1.2, 1.2); ctx.fillRect(0.4, 5.8, 1.2, 1.2);
       } else if (t === 'tachi') {            // 武士大太刀：細長、微彎、白柄
         cel(ctx, () => G.ART.rr(ctx, -1.4, -9, 2.8, 15, 1), '#f4f4f4', '#9aa3ad', 0.4, 0.4);
         strokes(ctx, '#1a1020', 0.6, [[[-1.4, -6], [1.4, -4]], [[-1.4, -2], [1.4, 0]], [[-1.4, 2], [1.4, 4]]]);
-        cel(ctx, () => poly(ctx, [[-3, 6], [3, 6], [3, 7.6], [-3, 7.6]]), '#2a2a30', '#111', 0.3, 0.3);
-        cel(ctx, () => { ctx.beginPath(); ctx.moveTo(-1.2, 7.6); ctx.quadraticCurveTo(-3.4, 28, -1.6, 46); ctx.lineTo(0.8, 44); ctx.quadraticCurveTo(-0.6, 27, 1.2, 7.6); ctx.closePath(); }, wc, shade(wc, -60), 0.4, 0.4);
+        cel(ctx, () => poly(ctx, [[-3.5, 6.4], [-2.6, 5.7], [2.6, 5.7], [3.5, 6.4], [2.6, 7.8], [-2.6, 7.8]]), '#34252d', '#160f18', 0.35, 0.35);
+        ctx.fillStyle = '#d3a874'; ctx.fillRect(-2.35, 6, 4.7, 0.55);
+        cel(ctx, () => { ctx.beginPath(); ctx.moveTo(-1.45, 7.6); ctx.quadraticCurveTo(-3.65, 28, -1.85, 46); ctx.lineTo(1.15, 43.7); ctx.quadraticCurveTo(-0.45, 26, 1.35, 7.6); ctx.closePath(); }, wc, '#611a2b', 0.4, 0.4);
+        ctx.beginPath(); ctx.moveTo(-0.95, 10); ctx.quadraticCurveTo(-2.55, 28, -1.45, 43.7);
+        ctx.strokeStyle = '#ff97a1'; ctx.lineWidth = 0.7; ctx.stroke();
+        strokes(ctx, '#a92038', 0.5, [[[0.45, 10], [0.13, 16], [-0.04, 23], [0.04, 29], [0.35, 35]]]);
       } else if (t === 'sharkblade') {       // 鯊齒大刀
         limb(ctx, [0, -4], [0, 6], 3, '#3a2a1a');
         cel(ctx, () => poly(ctx, [[-3, 6], [3.4, 6], [5, 30], [0, 36], [-3, 30]]), wc, shade(wc, -45), 0.6, 0.6);

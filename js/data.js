@@ -82,8 +82,8 @@ D.EQUIP = {
   venomblades: { slot: 'weapon', n: '毒狗龍雙刀', i: '🐍', atk: 52, look: { type: 'dualsword', color: '#7ad04a' }, cost: { metal: 220, wood: 80 }, gold: 300, d: '雙手各一把，刀刃泛著毒綠色。' },
   chainsword: { slot: 'weapon', n: '帝國鏈鋸劍', i: '⛓️', atk: 70, look: { type: 'chainsword', color: '#c0392b' }, cost: { metal: 320, stone: 120 }, gold: 480, d: '刀刃是一圈轉動的鋸齒，發動時轟轟作響。' },
   moonlight: { slot: 'weapon', n: '月光大劍', i: '🌙', atk: 85, look: { type: 'moonsword', color: '#7fd8ff' }, cost: { metal: 420, stone: 200 }, gold: 650, d: '劍身透著淡藍月光，夜晚特別亮。' },
-  dantesword: { slot: 'weapon', n: '惡魔獵人但丁劍', i: '💀', atk: 100, look: { type: 'demonsword', color: '#c8ccd2' }, cost: { metal: 520, stone: 220, wood: 120 }, gold: 820, d: '巨大的闊劍，護手上有一顆骷髏。' },
-  tachi: { slot: 'weapon', n: '2B的武士大太刀', i: '⚔️', atk: 115, look: { type: 'tachi', color: '#e8edf2' }, cost: { metal: 650, stone: 260 }, gold: 1000, d: '細長的白柄大太刀，揮起來安靜又俐落。' },
+  dantesword: { slot: 'weapon', n: '惡魔獵人但丁劍', i: '💀', atk: 100, look: { type: 'demonsword', color: '#c8ccd2' }, cost: { metal: 520, stone: 220, wood: 120 }, gold: 820, d: '巨大的闊劍，護手有骷髏，刃緣帶綠色鋸齒。' },
+  tachi: { slot: 'weapon', n: '2B的武士大太刀', i: '⚔️', atk: 115, look: { type: 'tachi', color: '#ed263e' }, cost: { metal: 650, stone: 260 }, gold: 1000, d: '細長的白柄紅刃大太刀，刀身帶一線亮紅刃紋。' },
   // BOSS 掉落／神秘商人專賣
   wolfcoat: { slot: 'body', n: '狼人毛皮大衣', i: '🐺', def: 14, hp: 70, spd: 6, look: { v: 0, color: '#6b5a4a' }, gold: 260, boss: true },
   bonearmor: { slot: 'body', n: '死靈骨甲', i: '🦴', def: 30, hp: 150, look: { v: 2, color: '#4a4458' }, gold: 700, boss: true },
@@ -91,6 +91,7 @@ D.EQUIP = {
   hydraboots: { slot: 'feet', n: '海蛇鱗靴', i: '🐉', def: 10, spd: 16, look: { v: 1, color: '#2e7d4f' }, gold: 420, boss: true },
   cycloeye: { slot: 'acc', n: '獨眼巨人之眼', i: '👁️', atk: 12, hp: 40, look: { color: '#40e0d0' }, gold: 380, boss: true },
   pearl: { slot: 'acc', n: '鸚鵡螺珍珠', i: '⚪', moodRes: 40, pet: 40, look: { color: '#f4f0ff' }, gold: 450, boss: true },
+  queencompass: { slot: 'acc', n: '海盜女王羅盤', i: '🧭', dr: 15, hp: 100, atk: 25, look: { color: '#aa64d7' }, gold: 900 },
   kingring: { slot: 'acc', n: '海盜王戒指', i: '💍', atk: 20, def: 10, hp: 60, look: { color: '#f2c14e' }, gold: 900, boss: true },
   // 第 6 輪：新衣服（華爾街西裝 → 死靈術師骨甲 → 帝國灰騎士重甲）＋對應的鞋子、獵人之證
   wallsuit: { slot: 'body', n: '華爾街西裝', i: '👔', def: 26, hp: 120, spd: 5, look: { v: 0, color: '#252b3d' }, cost: { metal: 200, wood: 100, stone: 60 }, gold: 360, d: '剪裁俐落的深色西裝。穿上它，好像又回到那個每天加班的世界。' },
@@ -128,7 +129,7 @@ D.SHIP = {
   hull: { n: '船體', i: '🛶', max: 5, hp: [0, 200, 340, 520, 760, 1050], def: [0, 0, 2, 4, 6, 9], d: '船的耐久（HP）與一點防禦' },
   bow: { n: '船首', i: '🔺', max: 5, def: [0, 2, 4, 7, 10, 14], ram: [0, 0, 10, 20, 32, 46], d: '防禦；撞到海怪時的衝撞傷害' },
   engine: { n: '引擎', i: '⚙️', max: 5, speed: [0, 10, 13, 16, 20, 25], d: '航行速度' },
-  cabin: { n: '甲板房屋', i: '🏠', max: 5, hp: [0, 40, 90, 150, 220, 300], mood: [0, 0, 1, 2, 3, 4], d: 'HP；在船上時情緒慢慢回復（每分鐘）' },
+  cabin: { n: '甲板房屋', i: '🏠', max: 5, hp: [0, 40, 90, 150, 220, 300], mood: [0, 0, 1, 2, 3, 4], repair: [0, 1, 2, 3, 4, 5], d: '提高船的 HP；在船上回復情緒，航行時持續修船。' },
   cannon: { n: '火砲', i: '💣', max: 5, weapon: true, dmg: [0, 40, 60, 85, 115, 150], cd: 1.8, range: 50, d: '射程中等、威力大' },
   harpoon: { n: '魚叉', i: '🎯', max: 5, weapon: true, dmg: [0, 18, 26, 36, 48, 62], cd: 0.9 / 1.3, range: 38, d: '射程短、連射快' },
   missile: { n: '飛彈', i: '🚀', max: 5, weapon: true, dmg: [0, 140, 200, 270, 350, 450], cd: 4.5, range: 75, d: '遠程連發四顆飛彈' },
@@ -348,7 +349,7 @@ Object.assign(D.SEA, {
 Object.assign(D.SEA, {
   kraken: { n: '克拉肯', boss: true, hp: 10400, dmg: 64, cd: 2, spd: 6, r: 8, drops: { metal: [390, 540], gold: [160, 240] }, loot: ['pearl', 'dantesword'] },
   nessie: { n: '尼斯湖水怪', boss: true, hp: 6100, dmg: 44, cd: 2.3, spd: 6.5, r: 7, drops: { metal: [250, 380], gold: [110, 160] }, loot: ['hydraboots', 'whalecoat'] },
-  piratequeen: { n: '海盜女王虛影', boss: true, hp: 13200, dmg: 76, cd: 1.8, spd: 8, r: 8, drops: { metal: [450, 680], gold: [200, 330] }, loot: ['kingring', 'moonlight', 'tachi'] },
+  piratequeen: { n: '海盜女王虛影', boss: true, hp: 13200, dmg: 76, cd: 1.8, spd: 8, r: 8, drops: { metal: [450, 680], gold: [200, 330] }, firstLoot: 'queencompass', loot: ['kingring', 'moonlight', 'tachi'] },
 });
 D.EXTRA_SEA_BOSSES = { 3: 'nessie', 4: 'kraken', 5: 'piratequeen' };
 // 第五圈保留兩艘巡航船、海蛇與女王；把重複的兩隻移出，保留存檔 ID。
