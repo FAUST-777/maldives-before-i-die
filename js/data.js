@@ -130,7 +130,7 @@ D.SHIP = {
   engine: { n: '引擎', i: '⚙️', max: 5, speed: [0, 10, 13, 16, 20, 25], d: '航行速度' },
   cabin: { n: '甲板房屋', i: '🏠', max: 5, hp: [0, 40, 90, 150, 220, 300], mood: [0, 0, 1, 2, 3, 4], d: 'HP；在船上時情緒慢慢回復（每分鐘）' },
   cannon: { n: '火砲', i: '💣', max: 5, weapon: true, dmg: [0, 40, 60, 85, 115, 150], cd: 1.8, range: 50, d: '射程中等、威力大' },
-  harpoon: { n: '魚叉', i: '🎯', max: 5, weapon: true, dmg: [0, 18, 26, 36, 48, 62], cd: 0.9, range: 38, d: '射程短、連射快' },
+  harpoon: { n: '魚叉', i: '🎯', max: 5, weapon: true, dmg: [0, 18, 26, 36, 48, 62], cd: 0.9 / 1.3, range: 38, d: '射程短、連射快' },
   missile: { n: '飛彈', i: '🚀', max: 5, weapon: true, dmg: [0, 140, 200, 270, 350, 450], cd: 4.5, range: 75, d: '遠程連發四顆飛彈' },
   missile2: { n: '飛彈第二組', i: '🚀', max: 5, weapon: true, dmg: [0, 160, 230, 300, 390, 500], cd: 6, range: 85, d: '垂直發射一枚母彈，在空中分裂成五枚追蹤飛彈' },
 };

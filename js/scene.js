@@ -350,8 +350,15 @@ R.clusterShot = function (from, fallback, locate, hit) {
 // 投射物：從 a 飛到 b，到了呼叫 hit。
 R.shot = function (a, b, kind, hit) {
   if (kind === 'missile') { missileShot(a, b, hit); return; }
-  const col = { cannon: '#222', harpoon: '#c8ccd2' }[kind] || '#fff';
-  const m = kind === 'harpoon' ? M.box(null, 0.08, 0.08, 1.6, col) : M.add(null, new T.IcosahedronGeometry(0.3, 0), col);
+  let m;
+  if (kind === 'harpoon') {
+    m = new T.Group();
+    M.box(m, 0.14, 0.14, 1.6, M.basic('#ffe23d'), 0, 0, -0.13);
+    const tip = M.add(m, new T.ConeGeometry(0.17, 0.4, 4), M.basic('#fff387'), 0, 0, 0.76);
+    tip.rotation.x = Math.PI / 2;
+  } else {
+    m = M.add(null, new T.IcosahedronGeometry(0.3, 0), M.basic('#ff8424'));
+  }
   m.position.copy(a); R.scene.add(m);
   const dist = a.distanceTo(b), dur = Math.max(0.15, dist / 60);
   let tt = 0;
