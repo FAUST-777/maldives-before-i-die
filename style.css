@@ -62,7 +62,7 @@ button.bar::after { content: '▶'; position: absolute; right: 5px; top: 0; font
 #btnSet { background: var(--teal2); }
 .ibtn:active, .abtn:active, .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 .minibtn { padding: 0; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); background: none; line-height: 0; }
-#mini { width: 112px; height: 112px; image-rendering: pixelated; }
+#mini { --mini-size: 112px; display: block; width: var(--mini-size); height: var(--mini-size); }
 #compass { font-size: 12px; font-weight: 800; background: var(--ink); padding: 3px 8px; white-space: nowrap; }
 #compass b { display: inline-block; color: #7cf0d0; }
 
@@ -254,11 +254,11 @@ button.bar::after { content: '▶'; position: absolute; right: 5px; top: 0; font
   #sheet { left: auto; right: 12px; top: 280px; bottom: 12px; width: 400px; max-height: none; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
   #create { left: auto; right: 16px; top: 16px; bottom: 16px; width: 440px; max-height: none; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
   #toast { top: 120px; }
-  #mini { width: 150px; height: 150px; }
+  #mini { --mini-size: 150px; }
   #menu.side { left: auto; width: 440px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  #mini { width: 84px; height: 84px; }
+  #mini { --mini-size: 84px; }
   #toast { top: 90px; }
   #sheet { left: auto; width: 360px; top: 8px; max-height: none; }
   .mcols { grid-template-columns: 220px 1fr 220px; grid-template-rows: none; }

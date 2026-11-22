@@ -79,10 +79,13 @@ function marks(cx, x, y, isl, sz) {
   if (isl.merchant) cx.fillText('🪙', x + 2, y + sz);
 }
 function minimap() {
-  const cv = $('#mini'), dpr = Math.min(2, window.devicePixelRatio || 1), sz = cv.clientWidth || 110;
-  if (cv.width !== sz * dpr) { cv.width = cv.height = sz * dpr; }
+  const cv = $('#mini'), sz = cv.clientWidth;
+  if (!sz) return;
+  const pixels = Math.round(sz * Math.min(2, window.devicePixelRatio || 1));
+  if (cv.width !== pixels || cv.height !== pixels) cv.width = cv.height = pixels;
+  const scale = pixels / sz;
   const cx = cv.getContext('2d'), S = St(), b = S.land != null ? { x: G.RT.p.x, z: G.RT.p.z } : S.boat, sc = sz / 2 / 520;
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, sz, sz);
+  cx.setTransform(scale, 0, 0, scale, 0, 0); cx.clearRect(0, 0, sz, sz);
   cx.fillStyle = '#0b2a40'; cx.fillRect(0, 0, sz, sz);
   const P = (x, z) => [sz / 2 + (x - b.x) * sc, sz / 2 + (z - b.z) * sc];
   D.RINGS.forEach((r, i) => { const [x, y] = P(0, 0); cx.strokeStyle = i + 1 < S.ring ? 'rgba(124,240,208,.35)' : i + 1 === S.ring ? '#ff9a5a' : 'rgba(255,255,255,.3)'; cx.lineWidth = i + 1 === S.ring ? 2 : 1; cx.setLineDash([4, 3]); cx.beginPath(); cx.arc(x, y, r * sc, 0, 7); cx.stroke(); cx.setLineDash([]); });
@@ -91,9 +94,9 @@ function minimap() {
   W.islands.forEach(isl => {
     if (!known(isl) && Math.hypot(isl.x - b.x, isl.z - b.z) > 300) return;
     const [x, y] = P(isl.x, isl.z); if (x < -20 || y < -20 || x > sz + 20 || y > sz + 20) return;
-    const r = Math.max(2.5, isl.r * sc);
+    const r = Math.max(3, Math.round(isl.r * sc));
     cx.fillStyle = isl.type === 'maldives' ? '#7cf0d0' : S.seen.includes(isl.id) ? '#e8d8a0' : 'rgba(232,216,160,.45)';
-    cx.fillRect(x - r, y - r, r * 2, r * 2);
+    cx.fillRect(Math.round(x) - r, Math.round(y) - r, r * 2, r * 2);
     marks(cx, x, y, isl, 9);
   });
   G.RT.sea.forEach(m => { const [x, y] = P(m.x, m.z); cx.fillStyle = m.boss ? '#ff2d6a' : '#ff5050'; cx.fillRect(x - (m.boss ? 4 : 2), y - (m.boss ? 4 : 2), m.boss ? 8 : 4, m.boss ? 8 : 4); });

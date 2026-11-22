@@ -353,11 +353,11 @@ R.shot = function (a, b, kind, hit) {
   let m;
   if (kind === 'harpoon') {
     m = new T.Group();
-    M.box(m, 0.14, 0.14, 1.6, M.basic('#ffe23d'), 0, 0, -0.13);
-    const tip = M.add(m, new T.ConeGeometry(0.17, 0.4, 4), M.basic('#fff387'), 0, 0, 0.76);
+    M.box(m, 0.24, 0.24, 1.6, M.basic('#ffe23d'), 0, 0, -0.13);
+    const tip = M.add(m, new T.ConeGeometry(0.25, 0.4, 4), M.basic('#fff387'), 0, 0, 0.76);
     tip.rotation.x = Math.PI / 2;
   } else {
-    m = M.add(null, new T.IcosahedronGeometry(0.3, 0), M.basic('#ff8424'));
+    m = M.add(null, new T.IcosahedronGeometry(0.6, 0), M.basic('#ff8424'));
   }
   m.position.copy(a); R.scene.add(m);
   const dist = a.distanceTo(b), dur = Math.max(0.15, dist / 60);
