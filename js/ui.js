@@ -396,7 +396,7 @@ function bindMap(cv) {
     if (moved > 6) { moved = 0; return; }   // 剛剛是拖曳／雙指，不算點擊
     if (St().land != null) { UI.toast(t('在島上不能開船')); return; }
     const [x, z] = w2(e.clientX, e.clientY);
-    closeModal(); gm().sailTo(x, z); UI.toast(t('⛵ 出發！'));
+    closeModal(); gm().sailTo(x, z, true); UI.toast(t('⛵ 出發！'));
   });
 }
 function drawMap() {

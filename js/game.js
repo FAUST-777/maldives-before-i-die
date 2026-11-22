@@ -362,12 +362,12 @@ function tap(h) {
   if (h.kind === 'water' || h.kind === 'boat') hint(t('要回船請按「⛵ 回船」'));
 }
 function hint(m) { if (RT.msgT > 0) return; RT.msgT = 1.5; toast(m); }
-function setDest(x, z) { RT.boat.dest = { x, z }; stopFish(); mark(x, 0.5, z); }
-function sailTo(x, z) {
+function setDest(x, z, fromMap = false) { RT.boat.dest = { x, z, fromMap }; stopFish(); mark(x, 0.5, z); }
+function sailTo(x, z, fromMap = false) {
   if (S.land != null) { toast(t('先回船上才能開船')); return; }
   const isl = W.islandAt(x, z, 4);
-  if (isl) { const p = W.shoreToward(isl, S.boat.x, S.boat.z, 6); setDest(p.x, p.z); return; }
-  setDest(x, z);
+  if (isl) { const p = W.shoreToward(isl, S.boat.x, S.boat.z, 6); setDest(p.x, p.z, fromMap); return; }
+  setDest(x, z, fromMap);
 }
 function mark(x, y, z) {
   if (!MD.mark) { MD.mark = new T.Group(); const c = M.add(MD.mark, new T.ConeGeometry(0.5, 1.2, 4), M.basic('#ffde59')); c.rotation.x = Math.PI; c.position.y = 1; M.add(MD.mark, new T.TorusGeometry(1, 0.12, 4, 16), M.basic('#ffffff')).rotation.x = Math.PI / 2; R.add(MD.mark); }

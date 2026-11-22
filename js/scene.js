@@ -3,7 +3,7 @@ window.G = window.G || {};
 (function () {
 const G = window.G, D = G.D, W = G.W, M = G.M, T = THREE;
 const R = G.R = { cam: { yaw: 0.5, pitch: 0.62, dist: 26, tx: 0, ty: 0, tz: 0 }, picks: new Set(), t: 0, night: 0 };
-let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, petals, aurora, seabed, clouds, fishSchool;
+let renderer, scene, camera, hemi, sun, amb, water, wBase, sunMesh, moonMesh, stars, rain, snow, petals, aurora, seabed, clouds, fishSchool, sailGuide;
 const ray = new T.Raycaster(), v2 = new T.Vector2(), tmp = new T.Vector3();
 
 R.init = function (el) {
@@ -23,6 +23,7 @@ R.init = function (el) {
   wBase = Float32Array.from(wg.attributes.position.array);
   water = new T.Mesh(wg, new T.MeshPhongMaterial({ color: '#1f7fb6', flatShading: true, shininess: 70, specular: '#9fd8ff', transparent: true, opacity: 0.86 }));
   water.renderOrder = 2; scene.add(water); R.water = water;
+  sailGuide = makeSailGuide(); scene.add(sailGuide);
   // 太陽、月亮、星星（不受霧影響）
   sunMesh = new T.Mesh(new T.SphereGeometry(14, 12, 8), new T.MeshBasicMaterial({ color: '#fff3c4', fog: false }));
   moonMesh = new T.Mesh(new T.SphereGeometry(9, 12, 8), new T.MeshBasicMaterial({ color: '#e8eef8', fog: false }));
@@ -239,6 +240,42 @@ R.setEnv = function (hour, wk, nearStorm, lagoon = 0) {
   seabed.visible = Math.hypot(c.tx - W.MAL.x, c.tz - W.MAL.z) < 1100;
 };
 
+// 大地圖航行指引：只畫鏡頭附近的一段，沿海浪起伏。
+const SAIL_GUIDE_STEPS = 48;
+function makeSailGuide() {
+  const geometry = new T.BufferGeometry(), indices = [];
+  const positions = new T.BufferAttribute(new Float32Array((SAIL_GUIDE_STEPS + 1) * 6), 3);
+  positions.setUsage(T.DynamicDrawUsage); geometry.setAttribute('position', positions);
+  const colors = [], tint = new T.Color('#66ff9c');
+  for (let i = 0; i <= SAIL_GUIDE_STEPS; i++) {
+    const t = i / SAIL_GUIDE_STEPS, a = Math.min(1, t * 12, (1 - t) * 5);
+    colors.push(tint.r, tint.g, tint.b, a, tint.r, tint.g, tint.b, a);
+    if (i < SAIL_GUIDE_STEPS) { const k = i * 2; indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 4)); geometry.setIndex(indices);
+  const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({
+    side: T.DoubleSide, vertexColors: true, transparent: true, opacity: 0.50, depthWrite: false,
+  }));
+  mesh.name = 'map-sailing-guide'; mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 3;
+  return mesh;
+}
+function updateSailGuide(t) {
+  const S = G.game?.S, dest = G.RT?.boat.dest;
+  sailGuide.visible = false;
+  if (!S?.created || S.land != null || !dest?.fromMap) return;
+  const boat = S.boat, dx = dest.x - boat.x, dz = dest.z - boat.z, distance = Math.hypot(dx, dz);
+  const start = 4.5, end = Math.min(145, distance);
+  if (end < start + 1) return;
+  const ux = dx / distance, uz = dz / distance, half = 0.46, p = sailGuide.geometry.attributes.position;
+  for (let i = 0; i <= SAIL_GUIDE_STEPS; i++) {
+    const d = start + (end - start) * i / SAIL_GUIDE_STEPS, x = boat.x + ux * d, z = boat.z + uz * d;
+    const x0 = x - uz * half, z0 = z + ux * half, x1 = x + uz * half, z1 = z - ux * half;
+    p.setXYZ(i * 2, x0, W.wave(x0, z0, t) + 0.22, z0);
+    p.setXYZ(i * 2 + 1, x1, W.wave(x1, z1, t) + 0.22, z1);
+  }
+  p.needsUpdate = true; sailGuide.visible = true;
+}
+
 // ---------------- 每幀更新 ----------------
 R.frame = function (dt, flash) {
   R.t += dt;
@@ -253,6 +290,7 @@ R.frame = function (dt, flash) {
   const pa = water.geometry.attributes.position, arr = pa.array, t = R.t;
   for (let i = 0; i < arr.length; i += 3) arr[i + 1] = W.wave(wBase[i] + ox, wBase[i + 2] + oz, t);
   pa.needsUpdate = true;
+  updateSailGuide(t);
   // 雲
   clouds.children.forEach(cl => {
     const o = cl.userData.o; o.x += dt * o.speed;
