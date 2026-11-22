@@ -58,7 +58,8 @@ function hud() {
   minimap();
 }
 // 雷達／看過才標：廢墟、柴油、BOSS、神秘商人
-const known = isl => St().seen.includes(isl.id) || isl.ring <= gm().radarLv();
+const known = isl => St().isl[isl.id]?.flag || St().seen.includes(isl.id) || isl.ring <= gm().radarLv();
+const bossRespawning = isl => St().bossT['L' + isl.id] > gm().now();
 function marks(cx, x, y, isl, sz) {
   const st = St().isl[isl.id] || {};
   if (st.flag) { cx.fillStyle = '#ff4d4d'; cx.fillRect(x - 1, y - 8, 2, 8); cx.fillRect(x, y - 8, 5, 3); }
@@ -66,7 +67,15 @@ function marks(cx, x, y, isl, sz) {
   cx.font = `${sz}px sans-serif`;
   if (isl.ruin && !st.lore) { cx.fillStyle = '#ffde59'; cx.fillText('!', x + 3, y + 3); }
   if (isl.diesel && !st.dsl) cx.fillText('⛽', x - sz * 0.5, y - 4);
-  if (isl.boss && !(St().bossT['L' + isl.id] > gm().now())) cx.fillText('👑', x + 2, y - 4);
+  if (isl.boss) {
+    const respawning = bossRespawning(isl);
+    if (!respawning || st.flag) {
+      cx.save();
+      if (respawning) cx.globalAlpha *= 0.45;
+      cx.fillText('👑', x + 5, y - 5);
+      cx.restore();
+    }
+  }
   if (isl.merchant) cx.fillText('🪙', x + 2, y + sz);
 }
 function minimap() {
@@ -349,11 +358,12 @@ function mapModal() {
   const nm = isl => isl.starter ? t('新手島') : isl.type === 'maldives' ? t('馬爾地夫') : isl.merchant ? t('神秘商人之島') : t('島 #{n}', { n: isl.id });
   // 第 14 輪：有隱藏故事的島在傳送清單標註（未調查／已讀＋系列名）
   const loreTag = isl => (isl.teacher ? `・🎨${t('復興商工')}` : '') + loreTag0(isl);
+  const bossTag = isl => !isl.boss ? '' : `・<span class="${bossRespawning(isl) ? 'muted' : ''}">👑 ${esc(t(D.MON[isl.boss.t].n))}</span>`;
   const loreTag0 = isl => { if (!isl.ruin) return ''; const L = D.LORE[isl.ruin.lore], rd = (S.isl[isl.id] || {}).lore; return `・📜${t(D.LORE_SERIES[L.series || 'main'])}${rd ? '✔' : t('（未調查）')}`; };
   modal(`<h2>🗺 ${t('地圖')}</h2><p class="muted small">${S.land == null ? t('點地圖上的位置，船就會開過去。＋／－（滾輪、雙指）縮放，放大後可拖曳。') : t('在島上不能開船；可以用旗子傳送。')}${t('虛線是每一圈的邊界。')}${gm().radarLv() ? t('📡 雷達偵測到第 {n} 圈。', { n: gm().radarLv() }) : ''}</p>
     <div class="mapwrap"><canvas id="bigmap"></canvas><div class="mapzoom"><button data-mapz="1" title="${t('放大')}">＋</button><button data-mapz="-1" title="${t('縮小')}">－</button><button data-mapz="0" title="${t('回到船的位置')}">⌖</button></div></div>
     <div class="lh">🚩 ${t('插過旗的島（先選，再按傳送）')}</div>
-    <div class="flags">${flags.length ? flags.map(id => { const isl = W.islands[id]; return `<button class="btn sm ${sel === id ? 'on' : ''}" data-mapsel="${id}">${nm(isl)}・${t('第{n}圈', { n: isl.ring })}${loreTag(isl)}${S.isl[id].b.length ? `・🏠${S.isl[id].b.length}` : ''}</button>`; }).join('') : `<p class="muted small">${t('還沒有插旗。上岸就會自動插旗。')}</p>`}</div>
+    <div class="flags">${flags.length ? flags.map(id => { const isl = W.islands[id]; return `<button class="btn sm ${sel === id ? 'on' : ''}" data-mapsel="${id}">${nm(isl)}・${t('第{n}圈', { n: isl.ring })}${bossTag(isl)}${loreTag(isl)}${S.isl[id].b.length ? `・🏠${S.isl[id].b.length}` : ''}</button>`; }).join('') : `<p class="muted small">${t('還沒有插旗。上岸就會自動插旗。')}</p>`}</div>
     <div class="brow">${sel != null ? `<button class="btn good big" data-tp="${sel}">🌀 ${t('傳送到「{n}」', { n: nm(W.islands[sel]) + loreTag(W.islands[sel]) })}</button>` : ''}<button class="btn" data-close>${t('關閉')}</button></div>`);
   drawMap();
 }
