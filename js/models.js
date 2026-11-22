@@ -265,13 +265,15 @@ M.pixelTextures = function (id) {
 const monsterTextures = new Map();
 function monsterFrames(type) {
   if (monsterTextures.has(type)) return monsterTextures.get(type);
-  const spec = G.MONSTER_SHEETS[type], base = new T.TextureLoader().load(spec.src);
-  base.magFilter = base.minFilter = T.NearestFilter;
-  base.generateMipmaps = false; base.colorSpace = T.SRGBColorSpace;
-  base.wrapS = base.wrapT = T.ClampToEdgeWrapping;
+  const spec = G.MONSTER_SHEETS[type];
+  // 不在圖片載入完成前 clone Texture；clone 會留下空的 image，導致怪物透明。
+  // 每格使用自己的 Texture，瀏覽器仍會快取並共用同一張來源圖。
   const frames = Array.from({ length: 8 }, (_, i) => {
-    const tex = base.clone();
-    tex.repeat.set(1 / 8, 1); tex.offset.set(i / 8, 0); tex.needsUpdate = true;
+    const tex = new T.TextureLoader().load(spec.src);
+    tex.magFilter = tex.minFilter = T.NearestFilter;
+    tex.generateMipmaps = false; tex.colorSpace = T.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
+    tex.repeat.set(1 / 8, 1); tex.offset.set(i / 8, 0);
     return tex;
   });
   monsterTextures.set(type, frames);
