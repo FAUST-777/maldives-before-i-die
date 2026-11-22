@@ -737,7 +737,11 @@ function weaponsTick(dt) {
       });
     } else if (k === 'missile') {   // 第 19 輪：連續發射 4 顆（只是動畫，每顆傷害 ÷4，總傷害不變）
       const d4 = Math.max(1, Math.round(dmg / 4));
-      for (let i = 0; i < 4; i++) setTimeout(() => { const f2 = from.clone(); f2.x += (i - 1.5) * 0.25; R.shot(f2, to.clone().add(V((i - 1.5) * 0.6, 0, (i % 2 - 0.5) * 0.6)), k, boom(d4, i === 3)); }, i * 140);
+      for (let i = 0; i < 4; i++) setTimeout(() => {
+        const tube = mt?.userData.salvoPorts?.[i];
+        const origin = tube ? mt.localToWorld(tube.clone()) : from.clone().add(V((i - 1.5) * 0.25, 0, 0));
+        R.shot(origin, to.clone().add(V((i - 1.5) * 0.6, 0, (i % 2 - 0.5) * 0.6)), k, boom(d4, i === 3));
+      }, i * 140);
     } else R.shot(from, to, k, boom(dmg, false));
   }
 }

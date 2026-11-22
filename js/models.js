@@ -276,21 +276,51 @@ M.boat = function (ship) {
       t.userData.muzzle = new T.Vector3(0, 0.46, -1.37);
     }
   }
-  const W3 = sty('missile');
   if (L.missile > 0) {
-    const t = new T.Group(); t.position.set(0, 0.86 + roofY * cab.scale.y, 2.0); g.add(t); mounts.missile = t;
-    box(t, 1.2, 0.55, 1.0, W3.hull, 0, 0.3, 0); box(t, 1.24, 0.1, 1.04, W3.accent, 0, 0.6, 0);
-    const n = L.missile >= 3 ? 6 : 4;
-    for (let k = 0; k < n; k++) box(t, 0.18, 0.18, 0.04, (K.missile || 0) >= 2 ? glow(W3.glow) : '#222', -0.36 + (k % (n / 2)) * (0.72 / (n / 2 - 1)), 0.18 + Math.floor(k / (n / 2)) * 0.24, -0.51);
+    const W3 = sty('missile'), t = new T.Group();
+    t.position.set(0, 0.86 + roofY * cab.scale.y, 2.0); g.add(t); mounts.missile = t;
+    const columns = L.missile >= 3 ? [-0.37, 0, 0.37] : [-0.28, 0.28];
+    const ports = [];
+    cyl(t, 0.38, 0.48, 0.11, W3.metal, 0, 0.055, 0.06, 12);
+    box(t, 1.21, 0.55, 0.94, W3.hull, 0, 0.34, 0);
+    box(t, 1.27, 0.08, 1.00, W3.metal, 0, 0.65, 0);
+    box(t, 1.15, 0.45, 0.05, '#27333b', 0, 0.34, -0.49);
+    for (const side of [-1, 1]) {
+      box(t, 0.09, 0.13, 0.91, W3.accent, side * 0.58, 0.55, 0);
+      for (const z of [-0.34, 0.33]) cyl(t, 0.032, 0.032, 0.022, W3.trim, side * 0.49, 0.698, z, 6);
+      for (const z of [-0.17, -0.04, 0.09, 0.22]) {
+        box(t, 0.025, 0.17, 0.056, '#263138', side * 0.612, 0.32, z).rotation.x = -0.32;
+      }
+    }
+    for (const y of [0.225, 0.466]) for (const x of columns) {
+      cyl(t, 0.106, 0.115, 0.06, W3.metal, x, y, -0.534, 10).rotation.x = -Math.PI / 2;
+      cyl(t, 0.075, 0.075, 0.013, '#111b22', x, y, -0.569, 10).rotation.x = Math.PI / 2;
+      if (x !== 0) ports.push(new T.Vector3(x, y, -0.58));
+    }
+    for (const x of [-0.13, 0, 0.13]) add(t, bgeo(0.065, 0.035, 0.08), glow(W3.glow), x, 0.706, 0.28);
+    t.userData.salvoPorts = ports;
   }
   if (L.missile2 > 0) {
     const W4 = sty('missile2'), t = new T.Group();
     t.position.set(-1.2, 0.9, 2.9); g.add(t); mounts.missile2 = t;
-    box(t, 0.92, 0.22, 1.18, W4.hull, 0, 0.1, 0);
-    for (const x of [-0.26, 0.26]) for (const z of [-0.32, 0.32]) {
-      cyl(t, 0.165, 0.19, 0.72, W4.metal, x, 0.52, z, 8);
-      cyl(t, 0.11, 0.11, 0.026, glow(W4.glow), x, 0.89, z, 8);
+    box(t, 0.99, 0.13, 1.25, W4.metal, 0, 0.09, 0);
+    box(t, 0.91, 0.28, 1.12, W4.hull, 0, 0.26, 0);
+    for (const side of [-1, 1]) {
+      box(t, 0.07, 0.09, 1.2, W4.accent, side * 0.43, 0.4, 0);
+      for (const z of [-0.53, 0.53]) {
+        box(t, 0.12, 0.47, 0.11, W4.metal, side * 0.4, 0.36, z);
+        cyl(t, 0.034, 0.034, 0.04, W4.trim, side * 0.4, 0.61, z, 6);
+      }
     }
+    for (const x of [-0.245, 0.245]) for (const z of [-0.30, 0.30]) {
+      const active = x < 0 && z < 0;
+      cyl(t, 0.166, 0.182, 0.49, W4.metal, x, 0.585, z, 10);
+      cyl(t, 0.184, 0.173, 0.10, W4.trim, x, 0.84, z, 10);
+      cyl(t, 0.125, 0.125, 0.018, '#152128', x, 0.898, z, 10);
+      if (!active) box(t, 0.18, 0.023, 0.075, W4.accent, x, 0.912, z);
+      add(t, bgeo(0.05, 0.09, 0.035), active ? glow(W4.glow) : W4.accent, x, 0.62, z - 0.17);
+    }
+    t.userData.muzzle = new T.Vector3(-0.245, 0.925, -0.30);
   }
   return { g, mounts, seat: {
     player: new T.Vector3(0.91, HULL.deck, -0.42),
