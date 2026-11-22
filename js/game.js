@@ -649,7 +649,7 @@ function seaTick(dt) {
       P.head.position.set(0, 2 + Math.sin(ph) * 0.8, 0);
       P.seg.forEach((s, k) => { s.position.set(Math.sin(ph - k * 0.6) * 0.8, Math.sin(ph - (k + 1) * 0.7) * 2.2 - 0.3, 1.6 + k * 1.3); });
     }
-    M.animMon(m.parts, m.t, R.t + m.ph, true, m.cd > B.cd - 0.3 ? 1 : 0, m.bossWindup);
+    M.animMon(m.parts, m.t, R.t + m.ph, !!(vx || vz), m.cd > B.cd - 0.3 ? 1 : 0, m.bossWindup);
   }
 }
 // 第 13 輪：海盜船 AI——巡航；開戰後保持距離繞圈，三種武器各自冷卻、預判你的位置開火

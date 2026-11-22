@@ -524,7 +524,9 @@ M.animMon = function (p, type, t, moving, atk, windup = false) {
   if (p.pixelBoss) {
     const { sprite, textures, y, sea, strikeAt = -Infinity } = p.pixelBoss;
     const since = G.R.t - strikeAt;
-    const frame = since < 0.16 ? 2 : since < 0.34 ? 3 : windup ? 1 : 0;
+    const moveFrames = textures.length - 4;
+    const frame = since < 0.16 ? 2 : since < 0.34 ? 3 : windup ? 1
+      : moving && moveFrames > 0 ? 4 + Math.floor(t * (sea ? 5 : 7)) % moveFrames : 0;
     sprite.material.map = textures[frame];
     sprite.position.y = y + Math.sin(t * (sea ? 2 : 6)) * (sea ? 0.14 : moving ? 0.15 : 0.06);
     sprite.material.rotation = Math.sin(t * 2) * (sea ? 0.035 : 0.015);
