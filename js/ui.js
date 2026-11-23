@@ -433,7 +433,7 @@ function drawMap() {
 }
 
 // 作者其他遊戲（個人檔案的支持作者區＋設定）
-const otherGames = () => `<div class="ogames"><div class="oglabel">🎮 ${t('作者其他遊戲')}</div><div class="oglist"><a class="oglink" href="https://sky-rift-idle.vercel.app" target="_blank" rel="noopener noreferrer">☁️ ${t('天空裂洞物語')}</a><a class="oglink" href="https://meowoof-shop-2.vercel.app" target="_blank" rel="noopener noreferrer">🐱 ${t('喵汪星人吸貓擼狗店')}</a><a class="oglink" href="https://zombie-king.vercel.app" target="_blank" rel="noopener noreferrer">🧟 ${t('殭屍之王')}</a><a class="oglink" href="https://star-freight-game.vercel.app" target="_blank" rel="noopener noreferrer">🚀 ${t('星際貨運')}</a></div></div>`;
+const otherGames = () => `<div class="ogames"><div class="oglabel">🎮 ${t('作者其他遊戲')}</div><div class="oglist"><a class="oglink" href="https://sky-rift-idle.vercel.app" target="_blank" rel="noopener noreferrer">☁️ ${t('天空裂洞物語')}</a><a class="oglink" href="https://meowoof-shop-2.vercel.app" target="_blank" rel="noopener noreferrer">🐱 ${t('喵汪星人吸貓擼狗店')}</a><a class="oglink" href="https://zombie-king.vercel.app" target="_blank" rel="noopener noreferrer">🧟 ${t('殭屍之王')}</a><a class="oglink" href="https://star-freight-game.vercel.app" target="_blank" rel="noopener noreferrer">🚀 ${t('星際貨運')}</a><a class="oglink" href="https://meowoof-knights.vercel.app" target="_blank" rel="noopener noreferrer">🛡️ ${t('貓狗裝盔甲')}</a></div></div>`;
 // ---------------- 個人檔案：等級、改外觀、旗子、抖內 ----------------
 function profile() {
   const S = St(), st = gm().stats(), need = D.LV.need(S.lv);
@@ -626,10 +626,20 @@ function languageSelect() {
     <select class="text-input language-select" id="languageSelect">${G.LANGS.map(l =>
       `<option value="${l.id}" lang="${l.id}"${G.lang === l.id ? ' selected' : ''}>${l.n}</option>`).join('')}</select>`;
 }
+function localizeChrome() {
+  document.title = t('死前去一趟馬爾地夫');
+  const splashTitle = $('#splashTitle b');
+  if (splashTitle) splashTitle.textContent = document.title;
+  $('#pname').title = t('支持作者');
+  $('#btnSet').title = t('設定');
+  $('#btnMap').title = $('#miniBtn').title = t('地圖');
+}
 function setLang(id) {
   if (!G.LANGS.some(l => l.id === id)) return;
   G.lang = id; G.settings.lang = id; saveSettings();
   document.documentElement.lang = id;
+  localizeChrome();
+  if (UI.step) creator(UI.step);
   actSig = ''; sheetSig = ''; $('#pname').dataset.h = '';
   UI.refresh(); UI.quest();
 }
@@ -769,6 +779,7 @@ document.addEventListener('change', async e => {
 
 // ---------------- 開始 ----------------
 UI.init = function () {
+  localizeChrome();
   $('#btnSet').innerHTML = GEAR_SVG;
   gm().init();
   if (G.BGM) G.BGM.init();

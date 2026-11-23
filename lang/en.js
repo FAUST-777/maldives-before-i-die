@@ -817,3 +817,9 @@ G.I18N.en = {
 "🔄 商人換了一批貨（-{c} 金幣）": "🔄 The merchant brought new goods (-{c} gold)",
 "🔮 神秘的力量……所有島嶼都插上旗子、所有地標都解鎖了，可以傳送到任何地方！": "🔮 A mysterious power... every island is flagged and every landmark unlocked. You can teleport anywhere!",
 };
+
+Object.assign(G.I18N["en"], {
+  "貓狗裝盔甲": "MeowWoof Armor Up"
+});
+
+G.I18N["en"]["死前去一趟馬爾地夫"] = "Maldives Before I Die";
