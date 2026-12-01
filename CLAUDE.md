@@ -13,6 +13,7 @@
 - three.js 用 `vendor/three.min.js`（r159 UMD，免 build、可直接開 `index.html`）；不要改成需要 build 的寫法，除非用戶同意。
 - 不用外部圖片素材，模型用方塊拼、文字用 CanvasTexture；背景音樂在 `js/bgm.js`，全部程式合成、不放音檔。
 - 用無頭瀏覽器（puppeteer，需 `--use-angle=swiftshader --enable-unsafe-swiftshader`）實際載入 `index.html` 驗證，沒有 page error／console error 才算完成。測試截圖存在 repo 外面。
+- **不用截圖驗證**（用戶 2026-12-01 指定）：更新或上版都不要截圖、不要看截圖比對畫面；驗證只用無頭瀏覽器檢查 page error／console error 與腳本斷言。本檔其他提到截圖、「要看」畫面或部署後像素驗證的步驟，以這條為準。
 - 更新完不要主動幫用戶開瀏覽器，給網址或檔案路徑就好。
 
 ## 框架（四款遊戲共用的習慣）
