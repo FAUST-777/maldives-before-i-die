@@ -1,6 +1,7 @@
 // English（key＝繁中原文；新增字串後跑 node tools/i18n.js --missing 看還缺哪些）
 window.G = window.G || {}; G.I18N = G.I18N || {};
 G.I18N.en = {
+  "浮空國度": "Floating Kingdom",
 "101 地產": "T101 Realty",
 "2049 年，北極最後一塊冰層崩落。": "In 2049, the last ice shelf of the Arctic collapsed.",
 "2B的武士大太刀": "2B's Samurai Odachi",
