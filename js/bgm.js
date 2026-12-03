@@ -170,21 +170,43 @@ function wav(buf) {
 }
 
 // ── 遊戲內播放器 ───────────────────────────────────────────────────────
-const P = { ctx: null, out: null, cur: null };
+const FILES = { service: 'assets/audio/BGM-003_cloudport_service_bay.wav' };
+const P = { ctx: null, out: null, cur: null, files: {} };
 function wantVol() {
   const st = Z.settings || {};
   return st.bgmOn === false ? 0 : Math.pow((st.bgmVol == null ? 50 : st.bgmVol) / 100, 1.5) * 0.8;
 }
 function stopCur() {
   const c = P.cur; if (!c) return; P.cur = null;
+  if (c.file) {
+    const { audio, gain } = c.file;
+    gain.gain.cancelScheduledValues(P.ctx.currentTime);
+    gain.gain.setTargetAtTime(0, P.ctx.currentTime, 0.2);
+    setTimeout(() => { if (!P.cur || P.cur.file !== c.file) { audio.pause(); audio.currentTime = 0; } }, 900);
+    return;
+  }
   clearInterval(c.timer);
   c.b.master.gain.cancelScheduledValues(P.ctx.currentTime);
   c.b.master.gain.setTargetAtTime(0, P.ctx.currentTime, 0.35);
   setTimeout(() => c.b.master.disconnect(), 2000);
 }
 function start(id) {
-  const song = SONGS.find(s => s.id === id); if (!song) return;
+  const song = SONGS.find(s => s.id === id), src = FILES[id]; if (!song && !src) return;
   stopCur();
+  if (src) {
+    const file = P.files[id] || (P.files[id] = (() => {
+      const audio = new Audio(src), gain = P.ctx.createGain();
+      audio.loop = true; audio.preload = 'auto'; gain.gain.value = 0;
+      P.ctx.createMediaElementSource(audio).connect(gain); gain.connect(P.out);
+      return { audio, gain };
+    })());
+    file.gain.gain.cancelScheduledValues(P.ctx.currentTime);
+    file.gain.gain.setValueAtTime(0, P.ctx.currentTime);
+    file.gain.gain.linearRampToValueAtTime(1, P.ctx.currentTime + 1.2);
+    file.audio.currentTime = 0; file.audio.play().catch(() => {});
+    P.cur = { id, file };
+    return;
+  }
   const ctx = P.ctx, comp = prepare(song), b = bus(ctx, P.out, song);
   b.master.gain.setValueAtTime(0, ctx.currentTime);
   b.master.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2);

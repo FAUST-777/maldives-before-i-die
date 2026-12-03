@@ -1356,7 +1356,7 @@ G.game = {
   setNoSave(v) { noSave = v; },
   reset() { noSave = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); },
   importSave(v) { noSave = true; try { localStorage.setItem(SAVE_KEY, JSON.stringify(v)); } catch (e) { noSave = false; return false; } location.reload(); return true; },
-  mood() { if (!S || !S.created) return 'sea'; if (R.t - RT.combatT < 6) return 'fight'; if (isNight()) return 'night'; return S.land != null ? 'island' : 'sea'; },
+  mood() { if (!S || !S.created) return 'sea'; if (R.t - RT.combatT < 6) return 'fight'; if (S.land == null) return 'service'; if (isNight()) return 'night'; return 'island'; },
   init() {
     S = load();
     R.init(document.getElementById('view'));
