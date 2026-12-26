@@ -1,7 +1,7 @@
 > ## 🎮 [立即遊玩《死前去一趟馬爾地夫》](https://maldives-before-i-die.vercel.app)
 >
-> **遊戲名稱：** 死前去一趟馬爾地夫
-> **正式網址：** https://maldives-before-i-die.vercel.app
+> **遊戲名稱：** 死前去一趟馬爾地夫<br>
+> **正式網址：** https://maldives-before-i-die.vercel.app<br>
 > **開發日期：** 2026-11-14 開始開發（最近更新 2026-12-02）
 
 # 死前去一趟馬爾地夫 MALDIVES BEFORE I DIE
